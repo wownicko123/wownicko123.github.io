@@ -1,0 +1,23 @@
+.tp-player { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 18px; padding: 16px; margin: 14px 0; border: 1px solid #394766; background: #111a2c; color: #dce4fa; font-family: inherit; }
+.tp-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.tp-player button, .tp-player select { color: #dfe6fb; background: #0d1425; border: 1px solid #4b5a79; border-radius: 4px; min-height: 42px; padding: 8px 12px; font: inherit; font-size: .82rem; cursor: pointer; }
+.tp-player .tp-play { border-color: #d9b25f; color: #f0d18e; min-width: 78px; }
+.tp-player button:disabled { opacity: .45; cursor: default; }
+.tp-player :is(button,input,select):focus-visible { outline: 2px solid #efd593; outline-offset: 3px; }
+.tp-player .tp-scrub { display: block; flex: 1 1 220px; min-width: 0; }
+.tp-player input[type="range"] { display: block; width: 100%; accent-color: #d9b25f; min-height: 28px; }
+.tp-player .tp-date { font-size: .82rem; color: #d8c491; font-variant-numeric: tabular-nums; }
+.tp-player .tp-speed { display: flex; align-items: center; gap: 8px; font-size: .8rem; }
+.tp-player .tp-speed select { width: auto; }
+.tp-player .tp-note, .tp-player .tp-values { flex-basis: 100%; font-size: .76rem; line-height: 1.6; margin: 0; color: #adb9d7; }
+.tp-player .tp-values { color: #c8d7ef; font-variant-numeric: tabular-nums; }
+.tp-player .tp-values:empty { display: none; }
+.tp-player .tp-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ctrl:has(.tp-player) { flex-basis: 100%; max-width: none; }
+@media(max-width:600px) { .tp-player { padding: 12px; } .tp-player .tp-buttons { width: 100%; } .tp-player .tp-buttons button { flex: 1; padding-inline: 8px; } .tp-player .tp-scrub { flex-basis: 100%; } }
+@media(prefers-reduced-motion:reduce) { .tp-player *, .tp-player *::before, .tp-player *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+
+.tp-auto { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; color: #c7d2ed; font-size: .8rem; cursor: pointer; }
+.tp-auto input[type="checkbox"] { width: 17px; height: 17px; margin: 0; accent-color: #d9b25f; }
+.tp-player .tp-auto { order: 1; }
+.tp-player .tp-note, .tp-player .tp-values { order: 2; }

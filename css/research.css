@@ -1,0 +1,25 @@
+/* Shared navigation and selected writing for the research expansion. */
+.research-nav { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 28px; padding:12px 0; border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
+.research-nav a { border:1px solid transparent; border-radius:6px; padding:9px 13px; color:var(--haze); font-size:14px; text-decoration:none; transition:color .15s,background .15s; }
+.research-nav a:hover { color:var(--ice); background:rgba(125,146,255,.09); }
+.research-nav a[aria-current="page"] { color:var(--gold); background:rgba(217,178,95,.08); border-color:rgba(217,178,95,.3); }
+.research-nav a:focus-visible,.writing-card:focus-visible { outline:2px solid var(--gold); outline-offset:5px; }
+.writing-intro { max-width:760px; color:var(--haze); line-height:1.7; margin:0 0 24px; }
+.writing-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; }
+.writing-card { padding:25px; border:1px solid var(--line); background:rgba(10,14,29,.88); border-radius:8px; display:flex; flex-direction:column; text-decoration:none; transition:border-color .2s,transform .2s; }
+.writing-card:hover { border-color:var(--gold-deep); transform:translateY(-3px); }
+.writing-topic { font-size:12px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--gold); }
+.writing-card h3 { color:var(--ice); font-size:21px; font-weight:500; line-height:1.35; margin:15px 0; }
+.writing-card p { color:var(--haze); line-height:1.6; font-size:15px; margin:0 0 24px; }
+.writing-date { color:var(--haze); margin-top:auto; font-size:13px; }
+.mnist-studio-slot { border-top:1px solid var(--line-strong); padding-top:48px; margin-top:48px; }
+.project .meta dd { overflow-wrap:anywhere; }
+.project .lab { min-width:0; }
+@media(max-width:760px) { .writing-grid { grid-template-columns:1fr; } .writing-card { padding:22px; } .research-nav { gap:4px; } .research-nav a { padding:9px 10px; font-size:13px; } }
+@media(prefers-reduced-motion:reduce) { .writing-card { transition:none; } .writing-card:hover { transform:none; } }
+
+.research-jumps { display:flex; flex-wrap:wrap; gap:12px; margin:0 0 32px; }
+.research-jumps button { border:1px solid var(--line-strong); border-radius:5px; color:var(--gold); background:var(--asphalt); padding:12px 18px; font:inherit; cursor:pointer; }
+.research-jumps button:hover { border-color:var(--gold); }
+.research-jumps button:focus-visible { outline:2px solid var(--gold); outline-offset:4px; }
+.research-anchor { scroll-margin-top:90px; outline:none; }

@@ -1,0 +1,18 @@
+.legacy-guide { margin-block: 64px; color: #c6d2e8; }
+.legacy-guide .legacy-guide-kicker { text-transform: uppercase; letter-spacing: .1em; color: #d7bc7c; font-size: .68rem; margin: 0 0 13px; }
+.legacy-guide .section-title { margin-bottom: 16px; }
+.legacy-guide .legacy-guide-intro { max-width: 820px; color: #adbbd6; font-size: .91rem; line-height: 1.75; margin: 0 0 26px; }
+.legacy-guide .legacy-guide-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 17px; }
+.legacy-guide .legacy-guide-card { display: flex; flex-direction: column; min-width: 0; padding: 24px; border: 1px solid #35415b; border-top: 2px solid #87764c; background: rgba(11, 19, 34, .97); text-decoration: none; transition: border-color .15s, background .15s; }
+.legacy-guide .legacy-guide-card:hover { border-color: #d5b778; background: #162035; }
+.legacy-guide .legacy-guide-card:focus-visible, .legacy-guide .legacy-guide-more a:focus-visible { outline: 2px solid #e9c77a; outline-offset: 4px; }
+.legacy-guide .legacy-guide-label { color: #acbad6; font-size: .68rem; letter-spacing: .025em; }
+.legacy-guide h3 { font-size: 1.16rem; color: #e0d1ad; line-height: 1.45; font-weight: 500; margin: 12px 0; }
+.legacy-guide .legacy-guide-card p { color: #b7c5df; font-size: .82rem; line-height: 1.8; margin: 0 0 20px; }
+.legacy-guide .legacy-guide-evidence { margin-top: auto; color: #91cbbb; font-size: .67rem; padding-top: 8px; }
+.legacy-guide .legacy-guide-action { display: block; color: #d9be80; font-size: .75rem; padding-top: 14px; }
+.legacy-guide .legacy-guide-more { display: flex; flex-wrap: wrap; gap: 12px 25px; padding-top: 22px; }
+.legacy-guide .legacy-guide-more a { color: #b4c7ea; font-size: .8rem; text-underline-offset: 4px; }
+@media (max-width: 900px) { .legacy-guide .legacy-guide-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 540px) { .legacy-guide { margin-block: 42px; } .legacy-guide .legacy-guide-grid { grid-template-columns: 1fr; } .legacy-guide .legacy-guide-card { padding: 20px; } .legacy-guide .legacy-guide-more { flex-direction: column; } }
+@media (prefers-reduced-motion: reduce) { .legacy-guide .legacy-guide-card { transition: none; } }

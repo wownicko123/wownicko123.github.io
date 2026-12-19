@@ -1,0 +1,16 @@
+.lazy-lab{padding:24px;min-height:140px;display:grid;align-content:center;gap:10px;background:#0c1224;border:1px solid #35415d;color:#dce6fa}.lazy-lab p{margin:0;font-size:.9rem;line-height:1.6}.lazy-lab p+p{font-size:.78rem;color:#aebbd5}.lazy-lab button{justify-self:start;min-height:44px;padding:10px 16px;background:#192440;border:1px solid #d9b25f;border-radius:3px;color:#f0d18c;font:inherit;cursor:pointer}.lazy-lab button:focus-visible{outline:2px solid #eac46e;outline-offset:4px}
+/* Dense teaching panels need an opaque reading surface above the wallpaper. */
+.panel,.viz,.table-wrap,.orchestra,.or-board{background-color:#0b1020}
+.page .prose.intro{max-width:80ch}.project-body{content-visibility:auto;contain-intrinsic-size:auto 500px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}.project-body{content-visibility:visible}}
+.top{background:rgba(4,5,11,.94);backdrop-filter:blur(8px)}
+.guided-tour-slot,.research-anchor,[data-lazy-state],#deskWinnersRoot,#deskWinnerReplay{scroll-margin-top:115px}
+.guided-tour-slot > .guided-tour{overflow:visible}
+.guided-tour .gt-controls{position:sticky;top:96px;z-index:4;padding:.65rem;background:#0b1327;border:1px solid #35415d;border-radius:8px;box-shadow:0 8px 18px rgba(0,0,0,.18)}
+@media(max-width:680px){.guided-tour .gt-controls{top:66px}}
+.guided-tour-slot > .guided-tour{background:linear-gradient(135deg,#1a2741,#0d1627)}
+
+/* Keep the rebuilt desk controls beside both its board and its result chart. */
+.tm-replay-area{position:relative;min-width:0}
+.tm-replay-area>.filter.fan-controls{position:sticky;top:76px;z-index:6;background:#0b1020}
+@media(max-width:680px){.tm-replay-area>.filter.fan-controls{top:66px}}
