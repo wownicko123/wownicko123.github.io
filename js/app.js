@@ -563,9 +563,9 @@
     // A file that is not there is dropped from the list. If none is there, the ambient
     // track that ships with the site loops instead.
     var PLAYLIST = ["assets/music.mp3", "assets/music-2.mp3", "assets/music-3.mp3"], FALLBACK = "assets/ambient.mp3", queue = PLAYLIST.slice(), at = 0, fellBack = false;
-    function start() {
+    function start(refused) {
       var p = audio.play();
-      if (p && p.catch) p.catch(function (e) { if (e && e.name === "NotAllowedError") { on = false; setState(false, "Sound off", "Play background music"); } });
+      if (p && p.catch) p.catch(function (e) { if (e && e.name === "NotAllowedError") { on = false; setState(false, "Sound off", "Play background music"); if (refused) refused(); } });
     }
     function load(i) { at = i; audio.src = queue[at]; if (on) start(); }
     function missing() {
@@ -601,26 +601,66 @@
         bins = new Uint8Array(analyser.frequencyBinCount);
       } catch (e) { analyser = null; }
     }
-    btn.addEventListener("click", function () {
-      if (!audio) {
-        audio = new Audio(queue[at]);
-        audio.addEventListener("error", missing);
-        audio.addEventListener("ended", next);
-      }
-      if (on) {
-        on = false;
-        setState(false, "Sound off", "Play background music");
-        fadeTo(0, function () { audio.pause(); });
-        return;
-      }
+    function ensure() {
+      if (audio) return;
+      audio = new Audio(queue[at]);
+      audio.addEventListener("error", missing);
+      audio.addEventListener("ended", next);
+    }
+    function turnOff() {
+      on = false;
+      setState(false, "Sound off", "Play background music");
+      fadeTo(0, function () { audio.pause(); });
+    }
+    function turnOn(refused) {
+      ensure();
       wire();
       if (ctx && ctx.state === "suspended") ctx.resume();
       audio.volume = 0;
       on = true;
       setState(true, "Sound on", "Pause background music");
-      start();
+      start(refused);
       fadeTo(0.7);
+    }
+
+    // The music starts by itself. Browsers only let a page make sound once the visitor has
+    // touched it, so the page tries straight away and, if that is refused, starts on the first
+    // click, tap or key press anywhere. The Sound button is always the visitor's own choice:
+    // pressing it ends the automatic start, and switching the music off is remembered on this
+    // device, so the page stays quiet on their next visit until they switch it back on.
+    var chose = false, GESTURES = ["pointerup", "touchend", "click", "keydown"], KEY = "ng-sound";
+    function wanted() { try { return window.localStorage.getItem(KEY) !== "off"; } catch (e) { return true; } }
+    function remember(v) { try { if (v) window.localStorage.removeItem(KEY); else window.localStorage.setItem(KEY, "off"); } catch (e) {} }
+    function arm() { GESTURES.forEach(function (g) { window.addEventListener(g, onGesture, true); }); }
+    function disarm() { GESTURES.forEach(function (g) { window.removeEventListener(g, onGesture, true); }); }
+    function onGesture(e) {
+      if (e.target && btn.contains(e.target)) return;             // the Sound button speaks for itself
+      disarm();
+      if (chose) return;
+      if (on) { wire(); if (ctx && ctx.state === "suspended") ctx.resume(); return; }   // already playing: let the network hear it
+      turnOn(arm);                                                 // refused again: wait for the next touch
+    }
+    function autoStart() {
+      if (!wanted()) return;
+      ensure();
+      audio.volume = 0;
+      var p = audio.play();
+      if (p && p.then) p.then(function () {
+        if (chose) { if (!on) audio.pause(); return; }
+        if (on) return;
+        on = true;
+        setState(true, "Sound on", "Pause background music");
+        fadeTo(0.7);
+      }).catch(function () {});
+      btn.title = "Music starts with your first click, tap or key press";
+      arm();
+    }
+    btn.addEventListener("click", function () {
+      chose = true;
+      disarm();
+      if (on) { remember(false); turnOff(); } else { remember(true); turnOn(); }
     });
+    autoStart();
     return {
       level: function (now) {
         if (!on || !analyser) { level *= 0.94; return level; }
