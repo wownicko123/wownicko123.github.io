@@ -36,6 +36,7 @@
     validation: '<path d="M4 12H110M4 30H140M4 48H170M4 66H200"/><path class="g" stroke-width="5" d="M116 12H146M146 30H176M176 48H206M206 66H236"/>',
     bakeoff: '<path d="M4 40 60 38 120 40"/><path opacity=".5" d="M120 40 236 62M120 40 236 50M120 40 236 30M120 40 236 40"/><path class="g" d="M120 40 160 32 200 22 236 16"/><circle class="gf" cx="120" cy="40" r="3.5"/>',
     tuning: '<g opacity=".7"><circle cx="20" cy="14" r="3"/><circle cx="60" cy="14" r="3"/><circle cx="100" cy="14" r="3"/><circle cx="140" cy="14" r="3"/><circle cx="180" cy="14" r="3"/><circle cx="220" cy="14" r="3"/><circle cx="20" cy="36" r="3"/><circle cx="60" cy="36" r="3"/><circle cx="100" cy="36" r="3"/><circle cx="180" cy="36" r="3"/><circle cx="220" cy="36" r="3"/><circle cx="20" cy="58" r="3"/><circle cx="60" cy="58" r="3"/><circle cx="100" cy="58" r="3"/><circle cx="140" cy="58" r="3"/><circle cx="180" cy="58" r="3"/><circle cx="220" cy="58" r="3"/></g><circle class="gf" cx="140" cy="36" r="5"/><circle class="g" cx="140" cy="36" r="11"/>',
+    layoffs: '<path d="M4 66H236"/><path d="M20 66V52M44 66V46M68 66V56M92 66V32M116 66V48M140 66V54M164 66V40M188 66V18M212 66V28"/><path class="g" d="M4 34 44 24 92 42 140 20 188 46 236 36"/><circle class="gf" cx="236" cy="36" r="3.5"/>',
     macro: '<path d="M4 44H236"/><path class="gf" opacity=".16" d="M4 44C40 44 50 4 84 4s60 44 152 38v12C150 56 120 30 84 30S40 44 4 44z"/><path class="g" d="M4 44C40 44 50 16 84 16s60 36 152 30"/>',
     deploy: '<rect x="30" y="6" width="180" height="60" rx="3"/><path d="M30 20H210"/><circle cx="40" cy="13" r="2"/><circle cx="48" cy="13" r="2"/><path class="g" d="M44 54 80 46 116 50 150 36 196 30"/>',
     attention: '<path opacity=".55" d="M20 60 220 12M60 60 220 12M100 60 220 12M140 60 220 12"/><path class="g" d="M180 60 220 12"/><circle cx="20" cy="60" r="4"/><circle cx="60" cy="60" r="4"/><circle cx="100" cy="60" r="4"/><circle cx="140" cy="60" r="4"/><circle class="gf" cx="180" cy="60" r="5"/><circle class="gf" cx="220" cy="12" r="6"/>',
@@ -154,7 +155,8 @@
     return '<a class="tile" href="#project-' + esc(p.id) + '">' + glyph(p) + '<h2>' + esc(p.title) + '</h2><p>' + esc(p.summary) + '</p>' + tagList(p.tags) + '</a>';
   }
   function linkTile(t) {
-    return '<a class="tile" href="#' + esc(t.route) + '">' + glyph(t) + '<h2>' + esc(t.title) + '</h2><p>' + esc(t.summary) + '</p>' + tagList(t.tags) + '</a>';
+    /* A tile opens a page of this site by its route, or another site of mine by its address. */
+    return '<a class="tile" href="' + esc(t.href || "#" + t.route) + '">' + glyph(t) + '<h2>' + esc(t.title) + '</h2><p>' + esc(t.summary) + '</p>' + tagList(t.tags) + '</a>';
   }
   function viewProjects() {
     var el = html(
