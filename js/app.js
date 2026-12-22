@@ -623,7 +623,31 @@
       setState(true, "Sound on", "Pause background music");
       start(refused);
       fadeTo(0.7);
+      announce();
     }
+
+    // One page plays at a time. The Hire/Fire index lives on this same address and has its own
+    // music, and a visitor may have both open. Whichever page starts playing says so through
+    // storage, which every other open page of this site hears, and they go quiet. Switching
+    // the music off anywhere switches it off everywhere, because that choice is shared too.
+    var ME = Math.random().toString(36).slice(2), LIVE = "ng-sound-playing";
+    function announce() { try { window.localStorage.setItem(LIVE, ME + ":" + Date.now()); } catch (e) {} }
+    function giveWay() {
+      if (!on) return;
+      on = false;
+      setState(false, "Sound off", "Music is playing in another tab. Press to play it here instead");
+      fadeTo(0, function () { audio.pause(); });
+    }
+    window.addEventListener("storage", function (e) {
+      if (e.key === LIVE && e.newValue && e.newValue.indexOf(ME + ":") !== 0) giveWay();
+      if (e.key === KEY && e.newValue === "off" && on) turnOff();
+    });
+    // Leaving for another page stops the music; coming back with the Back button picks it up again.
+    window.addEventListener("pagehide", function () { if (audio) audio.pause(); });
+    window.addEventListener("pageshow", function (e) {
+      if (!e.persisted || !on) return;
+      if (wanted()) { start(); announce(); } else turnOff();
+    });
 
     // The music starts by itself. Browsers only let a page make sound once the visitor has
     // touched it, so the page tries straight away and, if that is refused, starts on the first
@@ -653,6 +677,7 @@
         on = true;
         setState(true, "Sound on", "Pause background music");
         fadeTo(0.7);
+        announce();
       }).catch(function () {});
       btn.title = "Music starts with your first click, tap or key press";
       arm();
