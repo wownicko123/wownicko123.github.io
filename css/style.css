@@ -97,7 +97,7 @@ main:focus { outline: none; }
 .brand { display: inline-flex; align-items: center; gap: 12px; text-decoration: none; color: var(--ice); }
 .brand-mark { color: var(--gold); fill: var(--gold); flex: none; }
 .brand-name { font: 400 0.8125rem/1 var(--display); letter-spacing: 0.08em; white-space: nowrap; }
-.nav { display: flex; gap: clamp(14px, 2.6vw, 34px); margin-left: auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.nav { display: flex; gap: clamp(14px, 2vw, 28px); margin-left: auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .nav::-webkit-scrollbar { display: none; }
 .nav a {
   position: relative; padding: 10px 0; text-decoration: none; white-space: nowrap;
@@ -125,6 +125,17 @@ main:focus { outline: none; }
 .sound[aria-pressed="true"] .sound-bars i:nth-child(3) { animation-delay: -0.6s; }
 .sound[aria-pressed="true"] .sound-bars i:nth-child(4) { animation-delay: -0.15s; }
 @keyframes bars { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
+/* Tip link: sits 8px to the right of the sound button, whatever the header gap is. */
+.coffee {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 36px; height: 36px; margin-left: calc(8px - clamp(12px, 3vw, 32px));
+  background: rgba(10, 14, 29, 0.6); color: var(--gold);
+  border: 1px solid rgba(217, 178, 95, 0.5); border-radius: 2px;
+  transition: color 0.2s, background 0.2s, border-color 0.2s;
+}
+.coffee:hover { color: var(--night); background: var(--gold); border-color: var(--gold); }
+.coffee-cup { flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.coffee-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ---------- page shell ---------- */
 main { position: relative; z-index: 2; display: block; min-height: 80vh; }
