@@ -1,5 +1,7 @@
 # Nick Gardner: data science and AI
 
+[![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/nickgardnei)
+
 The source of my profile site: career, projects and interactive experiments in forecasting, computer
 vision, retrieval, markets and MLOps. It is a static site. Every page is plain HTML, CSS and
 JavaScript, and the experiments run in the browser.
