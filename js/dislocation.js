@@ -9,10 +9,10 @@
   var UI = window.UI, h = UI.h, num = UI.num, K = window.LabKit, C = K.colors, PINK = "#e24d8b", AQUA = "#00a888", token = 0, SPAN = 80, stopCurrent = null;
   function signed(x, d) { return (x > 0 ? "+" : x < 0 ? "-" : "") + num(Math.abs(x), d); }
   function build(root) {
-    var mine = ++token, D = window.DISLOC, R = D.replay, n = R.t.length, Hn = D.horizons.length, hi = D.horizons.indexOf(D.L), i = Math.max(SPAN, n - 900), playing = false, angle = -1.0, timer = null;
+    var mine = ++token, D = window.DISLOC, R = D.replay, n = R.t.length, Hn = D.horizons.length, hi = D.horizons.indexOf(D.L), i = n - 1, whole = Math.max(1, Math.ceil((n - SPAN) / 500)), hop = whole, clock = window.ReplayClock(60), playing = false, angle = -1.0, timer = null;
     var play = h("button", { class: "mini-btn", type: "button", text: "Play the replay" }), next = h("button", { class: "mini-btn ghost", type: "button", text: "Jump to the next signal" });
     var sl = UI.slider("dl-i", "Bar ending", SPAN, n - 1, 1, i, function (v) { return R.t[+v]; });
-    root.appendChild(h("div", { class: "filter fan-controls" }, [play, next, sl.wrap]));
+    root.appendChild(h("div", { class: "filter fan-controls" }, [play, K.seg("Speed", [{ id: 1, label: "Bar by bar" }, { id: 2, label: "Whole record" }], 2, function (v) { hop = +v === 1 ? 1 : whole; }), next, sl.wrap]));
     var tiles = h("div", { class: "stats" }); root.appendChild(tiles);
     var g = h("div", { class: "plot-grid one" }); root.appendChild(g);
     function cell(title, hgt, parent) { var c = h("div", { class: "viz" }, [h("h3", { class: "plot-title", text: title })]), b = h("div", { class: "plot" }); b.style.height = K.scaled(hgt) + "px"; c.appendChild(b); (parent || g).appendChild(c); b._noPin = true; b._solo = true; return b; }
@@ -38,8 +38,8 @@
       [K.stat("Bar", R.t[i], "hourly bars, " + D.first.slice(0, 4) + " to " + D.last.slice(0, 4)), K.stat("The gap now", signed(now, 1), "in units of its usual size, over " + D.L + " bars"), K.stat("NQ per unit of ES", num(R.beta[i], 2), "its usual move, from the last " + D.W + " bars"),
         K.stat("Position", R.pos[i] > 0 ? "Long NQ, short ES" : R.pos[i] < 0 ? "Short NQ, long ES" : "None", "enters beyond " + num(D.zin, 0) + ", leaves at zero"), K.stat("Signal", Math.abs(now) >= D.zin ? (now < 0 ? "NQ too low" : "NQ too high") : "Inside the band", "green bands long NQ, pink short")].forEach(function (t) { tiles.appendChild(t); });
     }
-    function loop() { clearTimeout(timer); timer = null; if (mine !== token || !root.isConnected || !playing) return; if (i >= n - 1) { playing = false; play.textContent = "Play the replay"; return; } i++; angle += 0.004; sl.input.value = i; sl.set(i); draw(); timer = setTimeout(loop, 110); }
-    play.addEventListener("click", function () { playing = !playing; play.textContent = playing ? "Pause" : "Play the replay"; if (playing) { if (i >= n - 1) i = SPAN; loop(); } else { clearTimeout(timer); timer = null; } });
+    function loop() { clearTimeout(timer); timer = null; if (mine !== token || !root.isConnected || !playing) return; if (i >= n - 1) { playing = false; play.textContent = "Play the replay"; return; } i = Math.min(n - 1, i + (hop === 1 ? 1 : Math.round(clock.step(n - SPAN, 1)))); angle += 0.004; sl.input.value = i; sl.set(i); draw(); timer = setTimeout(loop, 80); }
+    play.addEventListener("click", function () { playing = !playing; play.textContent = playing ? "Pause" : "Play the replay"; if (playing) { clock.reset(); if (i >= n - 1) i = SPAN; loop(); } else { clearTimeout(timer); timer = null; } });
     next.addEventListener("click", function () { playing = false; clearTimeout(timer); timer = null; play.textContent = "Play the replay"; for (var k = i + 1; k < n; k++) if (R.pos[k] !== 0 && R.pos[k - 1] === 0) { i = Math.min(n - 1, k + 6); break; } sl.input.value = i; sl.set(i); draw(); });
     sl.input.addEventListener("input", function () { playing = false; clearTimeout(timer); timer = null; play.textContent = "Play the replay"; i = +sl.input.value; sl.set(i); draw(); });
     draw();
@@ -69,7 +69,7 @@
       "Out of sample, " + posOut + " of the " + D.Ls.length * D.Zs.length + " settings still had a positive Sharpe ratio, mostly the shortest lookbacks. Short gaps closing within a few hours is what the order-flow papers predict, and it is also where a one-bar delay and a one-basis-point cost matter most. I would not trade it on this evidence.",
       "ES does not usefully lead NQ at an hourly clock: the correlation between ES in one bar and NQ in the next is " + num(D.lead.filter(function (l) { return l.k === 1; })[0].c, 2) + " over the whole sample, and that too comes from the badly timed years. The lead-lag the papers measure lives at seconds, and needs the order book.",
       "What was not tested is the strategy as its sources describe it. The papers named in the video you sent (The Price Impact of Order Book Events, by Cont, Kukanov and Stoikov; Cross-Asset Market Order Flow, Liquidity, and Price Discovery; Returns and Order Flow Imbalances: Intraday Dynamics and Macroeconomic News Effects; Detecting Lead-Lag Relationships in Stock Returns and Portfolio Strategies; Signature Decomposition Method Applying to Pair Trading; and two on passive market impact) work from order-book events and order-flow imbalance at intervals of seconds. That needs exchange data this site does not have. This is the price-only version at an hourly clock, and it should be read as a test of that, not of them.",
-      "Method: lab/dislocation.py. " + num(D.bars) + " hourly bars. NQ's usual move per unit of ES is re-estimated on every bar from the " + D.W + " before it. A backtest on historical data, not investment advice."
+      "Hourly prices are missing from April 2024 to 20 March 2025 and from 16 April to 8 June 2026, because no free source covers them. The test skips those months and the days on which one contract replaced another. From March 2025 the prices are public copies on GitHub.", "Method: lab/dislocation.py. " + num(D.bars) + " hourly bars. NQ's usual move per unit of ES is re-estimated on every bar from the " + D.W + " before it. A backtest on historical data, not investment advice."
     ]);
     stopCurrent = function () { playing = false; clearTimeout(timer); timer = null; };
     if(window.DemoPlayback)window.DemoPlayback.bind(b3,play,root);

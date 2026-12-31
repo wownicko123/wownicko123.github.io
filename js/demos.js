@@ -100,8 +100,20 @@
       input.dataset.timelineRange = "true";
       Promise.resolve().then(function () { if (input.isConnected) window.TimelinePlayer.bindRange(input, { container: wrap, label: label, format: fmtOut, runsInference: id === "dp-origin" }); });
     }
-    return { wrap: wrap, input: input, set: function (v) { out.textContent = fmtOut(v); } };
+    var newest = null;
+    function addLatest(v) {
+      if (newest || id === "or-month" || id === "fan-date" || !/^\d{4}-\d\d/.test(String(fmtOut(v) || ""))) return;
+      input.step = 1; newest = h("button", { class: "mini-btn ghost sl-latest", type: "button", text: "Latest" });
+      newest.addEventListener("click", function () { input.value = input.max; input.dispatchEvent(new Event("input", { bubbles: true })); });
+      wrap.appendChild(newest);
+    }
+    addLatest(value);
+    return { wrap: wrap, input: input, set: function (v) { out.textContent = fmtOut(v); addLatest(v); } };
   }
+  window.ReplayClock = function (seconds) {
+    var last = 0;
+    return { reset: function () { last = 0; }, step: function (total, least) { var now = performance.now(), gap = last ? Math.min(now - last, 3000) : 0; last = now; return Math.max(least, total * gap / (seconds * 1000)); } };
+  };
   function legend(items) {
     return h("div", { class: "legend" }, items.map(function (it) {
       var key = h("span", { class: it.box ? "key-box" : "key-line" });

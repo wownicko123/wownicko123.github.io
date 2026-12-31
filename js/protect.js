@@ -148,7 +148,7 @@
 
   window.Protect = {
     mount: function (root) {
-      var status = h("p", { class: "muted lab-status", text: "Loading 34 years of daily returns." }); root.appendChild(status);
+      var status = h("p", { class: "muted lab-status", text: "Loading 37 years of daily returns." }); root.appendChild(status);
       Promise.all([K.loadScript("data/protect-data.js"), K.loadScript(K.PLOTLY_URL)]).then(function () { if (!root.isConnected) return; root.removeChild(status); build(root); })
         .catch(function (e) { status.textContent = "The backtest could not load. Reload the page to try again."; if (window.console) console.error(e); });
     },

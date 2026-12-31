@@ -78,6 +78,7 @@
     var sl = UI.slider("fan-date", "Forecast from", 0, 1, 1, 0, function (v) { return v; });
     var again = h("button", { class: "mini-btn ghost", type: "button", text: "Resample" });
     var show = h("button", { class: "mini-btn", type: "button", text: "Hide what happened" });
+    var latest = h("button", { class: "mini-btn ghost", type: "button", text: "Latest forecast" });
     var play = h("button", { class: "mini-btn ghost", type: "button", text: "Play through time" });
     root.appendChild(h("div", { class: "filter fan-controls" }, [h("label", { class: "ctrl-select", for: "fan-inst" }, [h("span", { text: "Market" }), sel]), modelSeg, sl.wrap]));
     var head = h("div", { class: "fan-head" });
@@ -85,7 +86,7 @@
     var tip = h("div", { class: "fan-tip" });
     var stage = h("div", { class: "viz fan-stage" }, [head, canvas, tip]);
     root.appendChild(stage);
-    root.appendChild(h("div", { class: "rag-row fan-actions" }, [show, again, play]));
+    root.appendChild(h("div", { class: "rag-row fan-actions" }, [show, again, play, latest]));
     var tiles = h("div", { class: "stats" }); root.appendChild(tiles);
     var scoreSlot = h("div", { class: "fan-score" }); root.appendChild(scoreSlot);
 
@@ -94,7 +95,7 @@
     function origins() {
       var p = P();
       if (model === "tg") return tgFans[inst.panel].map(function (f) { return p.dates.indexOf(f.origin); });
-      var out = [], lo = 300, k; for (k = lo; k < p.dates.length - H; k++) out.push(k); return out;
+      var out = [], lo = 300, k; for (k = lo; k < p.dates.length; k++) out.push(k); return out;
     }
     function simulate() {
       var p = P(), o = origins()[origin], out = [], i, k;
@@ -154,7 +155,7 @@
       if (reveal && real != null) {
         var lr = Math.log(real / now), inside = lr >= S.q[H][0] && lr <= S.q[H][2];
         tiles.appendChild(K.stat("What happened", px(real), (lr >= 0 ? "+" : "") + num(100 * (real / now - 1), 2) + "%, " + (inside ? "inside" : "outside") + " the 80% range"));
-      } else tiles.appendChild(reveal ? K.stat("What happened", "not yet known", "the data ends before day 20") : K.stat("What happened", "hidden", "press Reveal what happened"));
+      } else tiles.appendChild(reveal ? K.stat("What happened", "not yet known", "fewer than 20 trading days have passed") : K.stat("What happened", "hidden", "press Reveal what happened"));
       t0 = animate === false ? -1e9 : performance.now();
       cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
     }
@@ -266,21 +267,24 @@
         (inst.legs.length > 1 ? "On a ratio, both joint methods beat the random walk clearly, because they know the two legs move together." : "For a single market the random walk is very hard to beat: the fan's width is the useful part, its direction is not.") }));
     }
 
-    sel.addEventListener("change", function () { inst = LIST.filter(function (x) { return x.id === sel.value; })[0]; origin = model === "boot" ? origins().length - 1 - 250 : origin; setModel(model); });
+    sel.addEventListener("change", function () { inst = LIST.filter(function (x) { return x.id === sel.value; })[0]; origin = model === "boot" ? origins().length - 1 : origin; setModel(model); });
     sl.input.addEventListener("input", function () { auto = false; stopPlay(); origin = +sl.input.value; sl.set(origin); redraw(false); });
     again.addEventListener("click", function () { seedBump++; redraw(); });
     show.addEventListener("click", function () { reveal = !reveal; show.textContent = reveal ? "Hide what happened" : "Reveal what happened"; redraw(false); });
     function stopPlay() { cancelAnimationFrame(raf); raf = 0; if (playing) { clearInterval(playing); playing = null; } play.textContent = "Play through time"; }
     function startPlay() {
       if (playing) return;
+      var hold = 0;
       play.textContent = "Pause";
+      var clock = window.ReplayClock(75), slow = model !== "boot";
       playing = setInterval(function () {
         if (!canvas.isConnected) { clearInterval(playing); playing = null; return; }
-        var os = origins(); origin = (origin + (model === "boot" ? 5 : 1)) % os.length; sl.input.value = origin; sl.set(origin); redraw(model === "tg");
-      }, model === "boot" ? 260 : 1700);
+        var os = origins(); var ahead = slow ? 1 : Math.round(clock.step(os.length, 1)), end = origin >= os.length - 1; if (end && hold-- > 0) return; hold = slow ? 3 : 20; origin = end ? 0 : Math.min(os.length - 1, origin + ahead); sl.input.value = origin; sl.set(origin); redraw(model === "tg");
+      }, model === "boot" ? 200 : 1700);
       K.addTimer(playing);
     }
     play.addEventListener("click", function () { auto = false; if (playing) stopPlay(); else startPlay(); });
+    latest.addEventListener("click", function () { auto = false; if (play._demoPlayback) play._demoPlayback.userPause(); if (playing) stopPlay(); if (model !== "boot") setModel("boot"); origin = origins().length - 1; setDates(); redraw(); });
     canvas.addEventListener("mousemove", function (e) {
       if (!geom) return;
       var r = canvas.getBoundingClientRect(), mx = e.clientX - r.left, d = Math.round((mx - geom.xn) / (geom.W - geom.Rm - geom.xn) * H);
@@ -292,7 +296,7 @@
     canvas.addEventListener("mouseleave", function () { tip.classList.remove("on"); });
     if (window.ResizeObserver) new ResizeObserver(function () { if (canvas.isConnected && S) draw(1); }).observe(canvas);
 
-    origin = origins().length - 1 - 250;
+    origin = origins().length - 1;
     setModel(options && options.model === "tg" ? "tg" : "boot");
     if(window.DemoPlayback)window.DemoPlayback.bind(canvas,play,root);
 

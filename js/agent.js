@@ -204,7 +204,7 @@
     ]);
     root.appendChild(tiles);
 
-    var s1 = K.fig(root, "Nineteen years, out of sample", "Growth of 100 from " + M.test_from.slice(0, 4) + " to March " + M.test_to.slice(0, 4) + ", log scale. The network is refitted every four years on earlier data only. Everything except the plain S&P line is run at 10% volatility and pays " + num(M.settings.cost_bp) + " basis points on every trade. Click a name to hide it.");
+    var s1 = K.fig(root, "Nearly twenty-two years, out of sample", "Growth of 100 from " + M.test_from.slice(0, 4) + " to December " + M.test_to.slice(0, 4) + ", log scale. The network is refitted every four years on earlier data only. Everything except the plain S&P line is run at 10% volatility and pays " + num(M.settings.cost_bp) + " basis points on every trade. Click a name to hide it.");
     var b1 = K.box(s1, 420);
     K.plot(b1, order.map(function (k) { return { x: M.dates, y: M.growth[k], mode: "lines", name: NAME[k], line: { color: COL[k], width: k === "agent" ? 3 : 1.8 }, hovertemplate: "%{y:.0f}<extra>" + NAME[k] + "</extra>" }; }),
       { yaxis: K.axis({ type: "log", title: { text: "Growth of 100" }, tickvals: [50, 75, 100, 150, 200, 300, 400, 500], tickformat: ",.0f" }), margin: { r: 20 },
@@ -218,7 +218,7 @@
       { type: "bar", x: M.years, y: M.by_year.hold_sp, name: NAME.hold_sp, marker: { color: COL.hold_sp }, hovertemplate: "%{x}: %{y:+.1f}%<extra>S&P 500</extra>" }
     ], { barmode: "group", bargap: 0.25, hovermode: "x unified", yaxis: K.axis({ ticksuffix: "%", zeroline: true, zerolinecolor: C.HAZE }), xaxis: K.axis({ dtick: 2 }) });
 
-    var s3 = K.fig(root, "Where it wins and where it does not", "Sharpe ratio (return per unit of risk) in each five-year block. Highlighted rows are the blocks in which the agent beat buying and holding the S&P 500.");
+    var s3 = K.fig(root, "Where it wins and where it does not", "Sharpe ratio (return per unit of risk) in each five-year block; the last one runs on to December 2026. Highlighted rows are the blocks in which the agent beat buying and holding the S&P 500.");
     s3.appendChild(K.table(["Period", NAME.agent, NAME.trend, NAME.hold_all, NAME.hold_sp, "S&P plus the agent"], M.periods.map(function (p) {
       return { hot: p.agent.sharpe > p.hold_sp.sharpe, cells: [p.label, signed(p.agent.sharpe, 2), signed(p.trend.sharpe, 2), signed(p.hold_all.sharpe, 2), signed(p.hold_sp.sharpe, 2), signed(p.with_agent.sharpe, 2)] };
     }).concat([{ cells: ["Whole test"].concat(["agent", "trend", "hold_all", "hold_sp", "with_agent"].map(function (k) { return signed(S[k].sharpe, 2); })) }])));
@@ -241,7 +241,7 @@
         (g.mix_vs_sp.lo > 0 ? "statistically clear" : "not statistically clear") + " (90% interval " + signed(g.mix_vs_sp.lo, 2) + " to " + signed(g.mix_vs_sp.hi, 2) + ").",
       "Against the fair like-for-like benchmark, holding every one of the 33 markets long, the agent is ahead (" + num(S.agent.sharpe, 2) + " against " + num(S.hold_all.sharpe, 2) + "), but the interval on that gap runs from " + signed(g.hold_all.lo, 2) + " to " + signed(g.hold_all.hi, 2) + ". Classic trend following, with no learning at all, did slightly better than the network (" + num(S.trend.sharpe, 2) + ").",
       "The method is a deep momentum network: an LSTM trained to maximise Sharpe ratio after costs, after Lim, Zohren and Roberts (2019). Later work from the same group (the Momentum Transformer, X-Trend, and DeePM in 2026) reports larger gains with attention models on 50 or more markets. This compact version does not reproduce those gains, and I would not claim it does.",
-      "The test was fixed before any result was seen: dates, refit schedule, costs and risk target are in lab/deepmom.py. Research on historical data, not investment advice."
+      "The test was fixed before any result was seen: refit schedule, costs and risk target are in lab/deepmom.py. For this copy the network was trained again and one more refit, on data to the end of 2024, was added. Training is not identical from one computer to the next, so its Sharpe ratio to March 2024 comes out at 0.47 here against 0.44 on the public site. Research on historical data, not investment advice."
     ]);
   }
 

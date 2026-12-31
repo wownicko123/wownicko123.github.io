@@ -23,7 +23,7 @@
   function at(xy, p) { var s = 0; xy.forEach(function (o) { var dx = p[0] - o[0], dy = p[1] - o[1]; s += Math.exp(-(dx * dx + dy * dy) / (2 * SIG * SIG)); }); return s; }
 
     var me = { alive: true }, F = D.frames, A = D.assets, k0 = A.length, daily = D.unit === "sessions", W = D.window + (daily ? " sessions" : " weeks"), WN = D.window + (daily ? "-session" : "-week"), NEXT = D.fwd + (daily ? " sessions" : " weeks"),
-      many = WORDS[k0] || String(k0), what = daily ? "futures markets" : "world share indices", top0 = D.line > 0.6 ? 100 : 80, scale = k0 / 12, f = F.findIndex(function (x) { return x.d >= "2020-01-01"; }), playing = false, angle = -0.9, tw = 0, timer = null;
+      many = WORDS[k0] || String(k0), what = daily ? "futures markets" : "world share indices", top0 = D.line > 0.6 ? 100 : 80, scale = k0 / 12, f = F.length - 1, playing = false, clock = window.ReplayClock(daily ? 60 : 45), angle = -0.9, tw = 0, timer = null;
     var play = h("button", { class: "mini-btn", type: "button", text: "Play through time" });
     live.push(me);
     var sl = UI.slider(daily ? "cl-f" : "cl-f-w", daily ? "Month ending" : "Week ending", 0, F.length - 1, 1, f, function (v) { return F[+v].d; });
@@ -64,12 +64,12 @@
     function loop() {
       clearTimeout(timer); timer = null;
       if (!me.alive || !root.isConnected || !playing) return;
-      var a = F[f].xy, b = F[Math.min(f + 1, F.length - 1)].xy; tw += 0.25; angle += 0.012;
-      if (tw >= 1) { tw = 0; if (f >= F.length - 1) { playing = false; play.textContent = "Play through time"; return; } f++; sl.input.value = f; sl.set(f); side(); a = F[f].xy; b = F[Math.min(f + 1, F.length - 1)].xy; }
+      var a = F[f].xy, b = F[Math.min(f + 1, F.length - 1)].xy; tw += clock.step(F.length, 0.1); angle += 0.012;
+      if (tw >= 1) { while (tw >= 2 && f < F.length - 2) { tw--; f++; } tw = 0; if (f >= F.length - 1) { playing = false; play.textContent = "Play through time"; return; } f++; sl.input.value = f; sl.set(f); side(); a = F[f].xy; b = F[Math.min(f + 1, F.length - 1)].xy; }
       draw3(a.map(function (p, k) { return [p[0] + (b[k][0] - p[0]) * tw, p[1] + (b[k][1] - p[1]) * tw]; }));
       timer = setTimeout(loop, 90);
     }
-    play.addEventListener("click", function () { playing = !playing; play.textContent = playing ? "Pause" : "Play through time"; if (playing) { if (f >= F.length - 1) f = 0; loop(); } else { clearTimeout(timer); timer = null; } });
+    play.addEventListener("click", function () { playing = !playing; play.textContent = playing ? "Pause" : "Play through time"; if (playing) { clock.reset(); tw = 0; if (f >= F.length - 1) f = 0; loop(); } else { clearTimeout(timer); timer = null; } });
     sl.input.addEventListener("input", function () { playing = false; clearTimeout(timer); timer = null; play.textContent = "Play through time"; show(+sl.input.value); });
     K.plot(b1, [{ x: D.dates, y: D.share.map(function (v) { return v * 100; }), mode: "lines", name: "One-factor share", line: { color: C.GOLD_HI, width: 1.3 }, hovertemplate: "%{y:.0f}%<extra></extra>" }],
       { showlegend: false, uirevision: "s", xaxis: K.axis({ type: "date" }), yaxis: K.axis({ title: { text: "Share of variance, %" }, range: [0, top0] }), margin: { r: 16 },

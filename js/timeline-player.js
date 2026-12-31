@@ -43,7 +43,7 @@
     record.repeatTimer = setTimeout(function () {
       record.repeatTimer = null;
       if (record.state.enabled && record.visible && !document.hidden && record.element.isConnected && !record.disposed && autoCurrent === record) { record.options.start(); watchAuto(); }
-    }, Number.isFinite(record.options.repeatDelay) ? record.options.repeatDelay : 1500);
+    }, Number.isFinite(record.options.repeatDelay) ? record.options.repeatDelay : 8000);
   }
   function watchAuto() {
     clearTimeout(autoWatch); autoWatch = null;
@@ -128,12 +128,14 @@
   function stopOthers(player) { if (active && active !== player) active.pause(); active = player; }
   function makePlayer(host, opts) {
     var index = opts.start || 0, playing = false, speed = 1, timer = null, disposed = false, generation = 0, auto = null;
+    // a full pass takes about 25 seconds at 1x, however many dates there are; labs that run a model for each date keep one date a second
+    var paced = !opts.slow && opts.count > 60, hop = paced ? Math.max(1, Math.ceil(opts.count / 250)) : 1, pace = paced ? Math.max(100, 25000 * hop / opts.count) : 1000;
     var root = el("div", { class: "tp-player", "data-player-kind": opts.kind, role: "group", "aria-label": opts.label + " playback" }), id = "timeline-time-" + (++uid);
-    var play = el("button", { type: "button", class: "tp-play", text: "Play", "aria-pressed": "false" }), restart = el("button", { type: "button", text: "Restart" }), step = el("button", { type: "button", text: "Step forward" });
+    var play = el("button", { type: "button", class: "tp-play", text: "Play", "aria-pressed": "false" }), restart = el("button", { type: "button", text: "Restart" }), step = el("button", { type: "button", text: "Step forward" }), newest = el("button", { type: "button", text: "Latest" });
     var stamp = el("span", { class: "tp-date" }), range = opts.range || el("input", { type: "range", id: id, min: 0, max: opts.count - 1, step: 1, value: index, "aria-label": opts.label + " date" });
     var speedSelect = el("select", { "aria-label": opts.label + " playback speed" });
     [[.5, "0.5×"], [1, "1×"], [2, "2×"], [4, "4×"]].forEach(function (x) { var o = el("option", { value: x[0], text: x[1] }); o.selected = x[0] === speed; speedSelect.appendChild(o); });
-    root.appendChild(el("div", { class: "tp-buttons" }, [play, restart, step]));
+    root.appendChild(el("div", { class: "tp-buttons" }, [play, restart, step, newest]));
     if (!opts.range) root.appendChild(el("label", { class: "tp-scrub", for: id }, [stamp, range])); else root.appendChild(stamp);
     root.appendChild(el("label", { class: "tp-speed" }, [el("span", { text: "Speed" }), speedSelect]));
     var note = el("p", { class: "tp-note", text: opts.note }), readout = el("p", { class: "tp-values" }), status = el("span", { class: "tp-status", role: "status", "aria-live": "polite" });
@@ -148,7 +150,7 @@
       if (opts.values) readout.textContent = opts.values(index);
     }
     function pause() { playing = false; generation++; clearTimeout(timer); timer = null; update(); if (active === api) active = null; }
-    function schedule() { clearTimeout(timer); var mine = generation; timer = setTimeout(function () { timer = null; if (disposed || !root.isConnected || document.hidden || (auto && !auto.canRun()) || mine !== generation) { pause(); return; } advance(Math.min(opts.count - 1, index + 1), true); }, 1000 / speed); }
+    function schedule() { clearTimeout(timer); var mine = generation; timer = setTimeout(function () { timer = null; if (disposed || !root.isConnected || document.hidden || (auto && !auto.canRun()) || mine !== generation) { pause(); return; } advance(Math.min(opts.count - 1, index + hop), true); }, pace / speed); }
     function advance(value, automatic) {
       index = Math.max(0, Math.min(opts.count - 1, value)); var mine = generation; update();
       Promise.resolve(opts.apply(index)).then(function () { if (disposed || mine !== generation) return; if (index === opts.count - 1) { pause(); if (auto) auto.completed(); } else if (automatic && playing) schedule(); }).catch(function () { pause(); status.textContent = "Playback paused. Choose a date to try again."; });
@@ -158,6 +160,7 @@
     play.addEventListener("click", function () { if (playing) userPause(); else start(true); });
     restart.addEventListener("click", function () { userPause(); advance(0, false); });
     step.addEventListener("click", function () { userPause(); advance(index + 1, false); });
+    newest.addEventListener("click", function () { userPause(); advance(opts.count - 1, false); });
     if (!opts.range) range.addEventListener("input", function () { var next = Number(range.value); userPause(); advance(next, false); });
     speedSelect.addEventListener("change", function () { speed = Number(speedSelect.value); if (playing) { generation++; schedule(); } });
     var api = { root: root, pause: pause, userPause: userPause, set: function (value, external) { if (external) userPause(); index = Math.max(0, Math.min(opts.count - 1, value)); update(); }, dispose: function () { if (disposed) return; disposed = true; if (auto) auto.dispose(); pause(); root.remove(); var at = players.indexOf(api); if (at >= 0) players.splice(at, 1); }, isPlaying: function () { return playing; } };
@@ -172,7 +175,7 @@
     if (count < 2) return null;
     var writing = false, host = options.container || input.parentNode, format = options.format || String;
     input.dataset.timelineRange = "true";
-    var player = makePlayer(host, { kind: "origin", observeElement: options.observeElement || (scope && scope.querySelector(".plot")) || host, label: options.label || "Forecast origin", range: input, rangeValue: function (i) { return low + i * stride; }, count: count, start: Math.round((Number(input.value) - low) / stride), format: function (i) { return format(low + i * stride); }, note: options.note || (options.runsInference ? "Advances the forecast date. This lab runs its already-trained browser LSTM for each date; it does not retrain the weights." : /forecast/i.test(options.label || "") ? "Moves through previously computed forecast origins. No model is trained or rerun." : "Advances the existing date selection through recorded results. It does not retrain a model."), apply: function (i) { writing = true; input.value = low + i * stride; input.dispatchEvent(new Event("input", { bubbles: true })); writing = false; var pending = scope ? Array.prototype.map.call(scope.querySelectorAll(".plot"), function (box) { return box._timelineRender || Promise.resolve(); }) : []; return Promise.all(pending); } });
+    var player = makePlayer(host, { kind: "origin", observeElement: options.observeElement || (scope && scope.querySelector(".plot")) || host, label: options.label || "Forecast origin", slow: options.runsInference, range: input, rangeValue: function (i) { return low + i * stride; }, count: count, start: Math.round((Number(input.value) - low) / stride), format: function (i) { return format(low + i * stride); }, note: options.note || (options.runsInference ? "Advances the forecast date. This lab runs its already-trained browser LSTM for each date; it does not retrain the weights." : /forecast/i.test(options.label || "") ? "Moves through previously computed forecast origins. No model is trained or rerun." : "Advances the existing date selection through recorded results. It does not retrain a model."), apply: function (i) { writing = true; input.value = low + i * stride; input.dispatchEvent(new Event("input", { bubbles: true })); writing = false; var pending = scope ? Array.prototype.map.call(scope.querySelectorAll(".plot"), function (box) { return box._timelineRender || Promise.resolve(); }) : []; return Promise.all(pending); } });
     var changed = function () { if (!writing) player.set(Math.round((Number(input.value) - low) / stride), true); }; input.addEventListener("input", changed); input.addEventListener("change", changed);
     var scopeChanged = function (event) { if (!writing && event.target !== input && !player.root.contains(event.target) && player.isPlaying()) player.userPause(); };
     if (scope) ["input", "change", "click"].forEach(function (name) { scope.addEventListener(name, scopeChanged, true); });
@@ -197,7 +200,16 @@
     // Capture complete-series axis ranges once. Cursor movement cannot rescale them.
     Object.keys(box._fullLayout || {}).filter(function (key) { return /^[xy]axis\d*$/.test(key); }).forEach(function (key) { var axis = box._fullLayout[key]; if (axis.range) { base[key] = Object.assign({}, base[key] || {}, { range: axis.range.slice(), autorange: false }); } });
     var lines = source.filter(function (t) { return t.name && t.showlegend !== false && t.visible !== false && t.visible !== "legendonly" && t.y && t.x && dateString(t.x[0]); });
-    function values(i) { var time = Date.parse(dates[i]); return lines.filter(function(t){return t.visible!==false && t.visible!=="legendonly";}).slice(0, 6).map(function (t) { var at = -1; for (var j = 0; j < t.x.length; j++) { if (Date.parse(t.x[j]) <= time && Number.isFinite(t.y[j])) at = j; } return t.name + ": " + (at < 0 ? "not yet recorded" : Number(t.y[at]).toLocaleString("en-GB", { maximumFractionDigits: 2 })); }).join(" · ") + (lines.length > 6 ? " · Hover for further series." : ""); }
+    var stamps = lines.map(function (t) { return t.x.map(Date.parse); });
+    function values(i) {
+      var time = Date.parse(dates[i]), shown = lines.map(function (t, k) { return [t, stamps[k]]; }).filter(function (q) { return q[0].visible !== false && q[0].visible !== "legendonly"; });
+      return shown.slice(0, 6).map(function (q) {
+        var t = q[0], s = q[1], lo = 0, hi = s.length - 1, at = -1;
+        while (lo <= hi) { var mid = (lo + hi) >> 1; if (s[mid] <= time) { at = mid; lo = mid + 1; } else hi = mid - 1; }
+        while (at >= 0 && !Number.isFinite(t.y[at])) at--;
+        return t.name + ": " + (at < 0 ? "not yet recorded" : Number(t.y[at]).toLocaleString("en-GB", { maximumFractionDigits: 2 }));
+      }).join(" · ") + (shown.length > 6 ? " · Hover for further series." : "");
+    }
     function preserveView() {
       // Plotly mutates its live traces/layout for zoom, legend visibility and pins.
       // Replaying a cursor must retain those choices, not restore a stale snapshot.
@@ -211,11 +223,12 @@
       if (live.annotations) base.annotations = clone(live.annotations);
       if (live.dragmode) base.dragmode = live.dragmode;
     }
-    var player = makePlayer(box.parentNode, { kind: "plot", observeElement: box, label: "Time series", count: dates.length, start: 0, format: function (i) { return dates[i]; }, values: values, note: "Recorded timeline: the cursor shows values at or before its date. Drag to zoom, click a legend or pin a point to inspect; playback pauses here and preserves those choices when resumed.", apply: function (i) {
-      preserveView(); var frame = clone(base);
-      frame.shapes = (base.shapes || []).concat([{ name: "timeline-cursor", type: "line", xref: "x", yref: "paper", x0: dates[i], x1: dates[i], y0: 0, y1: 1, line: { color: "#f0ce7d", width: 2, dash: "dot" } }]);
-      rendering++;
-      return renderPlot(box, clone(source), frame, config).then(function(value){rendering--;return value;},function(error){rendering--;throw error;});
+    var player = makePlayer(box.parentNode, { kind: "plot", observeElement: box, label: "Time series", count: dates.length, start: dates.length - 1, format: function (i) { return dates[i]; }, values: values, note: "Recorded timeline: the cursor shows values at or before its date. Drag to zoom, click a legend or pin a point to inspect; playback pauses here and preserves those choices when resumed.", apply: function (i) {
+      preserveView();
+      var shapes = (base.shapes || []).concat([{ name: "timeline-cursor", type: "line", xref: "x", yref: "paper", x0: dates[i], x1: dates[i], y0: 0, y1: 1, line: { color: "#f0ce7d", width: 2, dash: "dot" } }]);
+      if (!box._fullLayout || !box.isConnected || box._timelineDisposed) return;
+      rendering++;                                                       // only the cursor moves, so only the cursor is redrawn
+      return Promise.resolve(window.Plotly.relayout(box, { shapes: shapes })).then(function(value){rendering--;return value;},function(error){rendering--;throw error;});
     } });
     function inspectPlot(event) { if (!event || event.isTrusted) player.userPause(); }
     function restyled() { if (!rendering) { preserveView(); player.userPause(); } }

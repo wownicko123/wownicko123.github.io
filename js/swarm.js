@@ -24,7 +24,7 @@
   function exitLabel(rr) { return rr ? num(rr, 1) + "R" : "Trail"; }
 
   function build(root) {
-    var mine = token, W = window.SWARM, code = "ES", B = W.bars[code], i = B.first + 150, playing = false, speed = 1, busy = false, lastMonth = -1, surfMode = "live", timer = null;
+    var mine = token, W = window.SWARM, code = "ES", B = W.bars[code], i = B.d.length - 1, playing = false, speed = 5, clock = window.ReplayClock(75), busy = false, lastMonth = -1, surfMode = "live", timer = null;
     var evByDay = {}; W.events.forEach(function (e) { (evByDay[e.day] = evByDay[e.day] || []).push(e); });
     var S = W.stats, T = W.trade_stats;
 
@@ -38,10 +38,10 @@
     root.appendChild(tiles);
 
     var playBtn = h("button", { class: "mini-btn", type: "button", text: "Play the backtest" });
-    var mSeg = K.seg("Market", W.codes.map(function (c) { return { id: c, label: c }; }), code, function (c) { code = c; B = W.bars[c]; i = Math.max(B.first + 60, Math.min(i, B.d.length - 1)); setSlider(); draw(true); });
-    var sSeg = K.seg("Speed", [{ id: 1, label: "Step by step" }, { id: 5, label: "Fast" }, { id: 25, label: "Skim" }], 1, function (s) { speed = s; board.setSpeed(Math.min(s, 3)); });
-    var sl = UI.slider("sw-day", "Day", B.first + 60, B.d.length - 1, 1, i, function (v) { return B.d[v]; });
-    function setSlider() { sl.input.min = B.first + 60; sl.input.max = B.d.length - 1; sl.input.value = i; sl.set = function (v) { sl.wrap.querySelector("output").textContent = B.d[v]; }; sl.set(i); }
+    var mSeg = K.seg("Market", W.codes.map(function (c) { return { id: c, label: c }; }), code, function (c) { var was = B.d[i], end = i >= B.d.length - 1; code = c; B = W.bars[c]; i = end ? B.d.length - 1 : Math.max(B.first, B.d.findIndex(function (d) { return d >= was; })); setSlider(); draw(true); });
+    var sSeg = K.seg("Speed", [{ id: 1, label: "Step by step" }, { id: 5, label: "Fast" }, { id: 25, label: "Skim" }], 5, function (s) { speed = s; board.setSpeed(Math.min(s, 3)); });
+    var sl = UI.slider("sw-day", "Day", B.first, B.d.length - 1, 1, i, function (v) { return B.d[v]; });
+    function setSlider() { sl.input.min = B.first; sl.input.max = B.d.length - 1; sl.input.value = i; sl.set = function (v) { sl.wrap.querySelector("output").textContent = B.d[v]; }; sl.set(i); }
     root.appendChild(h("div", { class: "filter fan-controls" }, [playBtn, mSeg, sSeg, sl.wrap]));
 
     function cell(grid, title, hgt) { var t = h("h3", { class: "plot-title", text: title }), c = h("div", { class: "viz" }, [t]), b = h("div", { class: "plot" }); b.style.height = K.scaled(hgt) + "px"; c.appendChild(b); grid.appendChild(c); b._title = t; return b; }
@@ -148,7 +148,7 @@
       var pos = flat.filter(function (v) { return v > 0; }).length, ci = W.thetas.indexOf(W.chosen[0]), cj = W.rrs.indexOf(W.chosen[1]);
       capSurf.textContent = surfMode === "live" ? "At " + (mi >= 0 ? W.surface.months[mi] : B.d[i]) + ", " + pos + " of " + flat.length + " desks are ahead. Pink is below zero, gold above. The translucent sheet is zero." :
         surfMode === "is" ? "In sample, " + W.start.slice(0, 4) + " to mid 2021: " + pos + " of " + flat.length + " desks have a positive Sharpe. The best, needing trust of " + num(W.chosen[0], 2) + " and exiting at " + exitLabel(W.chosen[1]) + ", scores " + signed(W.surface.is_sharpe[ci][cj], 2) + ". This is the surface a researcher sees while tuning." :
-        "Out of sample, mid 2021 to March 2024: " + pos + " of " + flat.length + " desks are positive, and the one that looked best in sample scores " + signed(W.surface.oos_sharpe[ci][cj], 2) + ". The peaks did not survive. Tuning found noise, which is the usual result and the reason for holding data back.";
+        "Out of sample, mid 2021 to December 2026: " + pos + " of " + flat.length + " desks are positive, and the one that looked best in sample scores " + signed(W.surface.oos_sharpe[ci][cj], 2) + ". The peaks did not survive. Tuning found noise, which is the usual result and the reason for holding data back.";
     }
     function draw(force) { drawChart(); drawEquity(); drawSurface(force); }
 
@@ -169,13 +169,15 @@
       if (mine !== token || !root.isConnected) return;
       if (!playing || busy) return;
       if (i >= B.d.length - 1) { playing = false; playBtn.textContent = "Play the backtest"; return; }
-      busy = true; i++;
+      var from = i + 1, pace = clock.step(B.d.length - B.first, 1), hop = speed === 1 ? 1 : Math.max(speed === 25 ? 6 : 2, Math.round(pace * (speed === 25 ? 2.5 : 1)));
+      busy = true; i = Math.min(B.d.length - 1, i + hop);
       sl.input.value = i; sl.set(i);
       var quiet = speed > 1;
-      if (speed < 25 || i % 4 === 0) draw(false);
-      say(B.d[i], quiet).then(function () { busy = false; if (playing && mine === token && root.isConnected) timer = setTimeout(tick, speed === 1 ? 420 : speed === 5 ? 90 : 16); });
+      draw(false);
+      var told = Promise.resolve(); for (var dd = from; dd <= i; dd++) (function (day) { told = told.then(function () { return say(day, quiet); }); })(B.d[dd]);
+      told.then(function () { busy = false; if (playing && mine === token && root.isConnected) timer = setTimeout(tick, speed === 1 ? 420 : 60); });
     }
-    playBtn.addEventListener("click", function () { playing = !playing; playBtn.textContent = playing ? "Pause" : "Play the backtest"; if (playing) { if (i >= B.d.length - 1) i = B.first + 60; tick(); } else { clearTimeout(timer); timer = null; draw(true); } });
+    playBtn.addEventListener("click", function () { playing = !playing; playBtn.textContent = playing ? "Pause" : "Play the backtest"; if (playing) { clock.reset(); if (i >= B.d.length - 1) i = B.first; tick(); } else { clearTimeout(timer); timer = null; draw(true); } });
     sl.input.addEventListener("input", function () { i = +sl.input.value; sl.set(i); draw(false); });
     setSlider(); draw(true);
     board.setVisibilityElements([bChart,bEq,bTrust,bSurf]);
@@ -191,12 +193,12 @@
     var bn = W.by_agents, one = bn["1"], two = bn["2"];
     K.findings(root, "What the backtest says", [
       "This swarm does not beat buy and hold. Over " + T.swarm.n + " trades it made " + signed(T.swarm.avgR, 2) + "R per trade, which after costs is a Sharpe of " + signed(S.swarm.all.sharpe, 2) + " against " + signed(S.hold_all.all.sharpe, 2) + " for simply holding the four markets. It was in the market " + num(W.in_market, 0) + "% of the time.",
-      "Taken one at a time, as if every call were traded, none of the four pattern rules had an edge on these daily bars: " + W.agents.map(function (a) { return NAME[a].toLowerCase() + " " + signed(T["calls_" + a].avgR, 2) + "R over " + T["calls_" + a].n + " calls"; }).join(", ") + ". Elliott wave was the only one that made money trading alone, and not much.",
+      "Taken one at a time, as if every call were traded, none of the four pattern rules had an edge on these daily bars: " + W.agents.map(function (a) { return NAME[a].toLowerCase() + " " + signed(T["calls_" + a].avgR, 2) + "R over " + T["calls_" + a].n + " calls"; }).join(", ") + ". " + (function () { var up = ["elliott", "ict", "lit", "hvf"].filter(function (a) { return S["solo_" + a].all.ret > 0; }); return up.length ? up.map(function (a) { return NAME[a]; }).join(" and ") + " made money trading alone, and not much." : "None of the four made money trading alone over the full record; Elliott wave came closest."; })(),
       "Agreement did not help. Trades backed by one agent averaged " + (one ? signed(one.avgR, 2) + "R (" + one.n + " trades)" : "n/a") + ", trades backed by two averaged " + (two ? signed(two.avgR, 2) + "R (" + two.n + ")" : "n/a") + ". Confluence only adds value when the agents are right for different reasons.",
       "Tuning made it look better and then worse. The best settings before mid 2021 scored " + signed(S.tuned.is.sharpe, 2) + " there and " + signed(S.tuned.oos.sharpe, 2) + " afterwards. The performance surface above shows why: its in-sample peaks are not there out of sample.",
-      "A first version lost more (Sharpe " + signed(W.v1.sharpe, 2) + "). Its stops were often closer than half a day's range, so positions were oversized and gaps turned small losses into large ones. Version 2 keeps every stop at least one average true range away, trades the liquidity agent only with the trend, and looks for funnels at three swing sizes. Those changes were decided on in-sample data only.",
-      "What this does not test: these methods are taught on intraday charts with true highs and lows and a trader's judgement about context. This is daily bars built from hourly prints, with rules a computer can apply. A fair reading is that the mechanical core of these ideas, on this data, has no measurable edge, and that any edge they have lives in what was left out.",
-      "Method: lab/swarm.py. Risk " + num(W.settings.risk, 1) + "% of equity per trade, costs " + num(W.settings.cost_bp) + " basis points each way, trades managed print by print. A backtest on historical data, not investment advice."
+      "A first version, measured to March 2024, lost more (Sharpe " + signed(W.v1.sharpe, 2) + "). Its stops were often closer than half a day's range, so positions were oversized and gaps turned small losses into large ones. Version 2 keeps every stop at least one average true range away, trades the liquidity agent only with the trend, and looks for funnels at three swing sizes. Those changes were decided on in-sample data only.",
+      "What this does not test: these methods are taught on intraday charts with true highs and lows and a trader's judgement about context. This is daily bars, built from hourly prints to March 2024 and from each day's open, high, low and close after that, with rules a computer can apply. A fair reading is that the mechanical core of these ideas, on this data, has no measurable edge, and that any edge they have lives in what was left out.",
+      "Method: lab/swarm.py. Risk " + num(W.settings.risk, 1) + "% of equity per trade, costs " + num(W.settings.cost_bp) + " basis points each way, trades managed print by print; after March 2024 a day has four prints, its open, its low and high in the order the close implies, and its close. A backtest on historical data, not investment advice."
     ]);
     K.enhance(root);
   }
@@ -204,7 +206,7 @@
   /* Every strategy tested on this site, against buy and hold over the same period. */
   function scoreboard(root) {
     var M = window.MARKETS, D = window.DEEPMOM, W = window.SWARM, T = window.PROTECT, A = window.PAPER, rows = [], hold = M.strategies.filter(function (s) { return s.id === "hold"; })[0];
-    if (A) { var wS = A.markets.SILVER.windows.paper, wB = A.markets.US20.windows.paper, wn = wS.start.slice(0, 4) + " to " + wS.end.slice(0, 7);
+    if (A) { var wS = A.markets.SILVER.windows.recent, wB = A.markets.US20.windows.recent, wn = wS.start.slice(0, 4) + " to " + wS.end.slice(0, 4);
       rows.push({ name: "Buy the dip in an uptrend (RSI), the first winner from the AI-strategy paper", where: "Silver futures, " + wn, a: wS.held.sharpe, b: wS.bh.sharpe, bench: "silver" });
       rows.push({ name: "Stay out, the second winner from the AI-strategy paper", where: "Long bond futures, " + wn, a: wB.flat.sharpe, b: wB.bh.sharpe, bench: "the long bond" });
       var q = A.markets.SP500.windows.full; rows.push({ name: "Two-day RSI dip buying on the S&P 500", where: "S&P 500 futures, " + q.start.slice(0, 4) + " to " + q.end.slice(0, 4) + ". In the market " + num(q.rsi2.in_market, 0) + "% of days, so far less total return", a: q.rsi2.sharpe, b: q.bh.sharpe, bench: "S&P 500" }); }
@@ -215,22 +217,29 @@
       rows.push({ name: "S&P 500, out below its 200-day average", where: "S&P 500 futures, " + span, a: sp.rules.p200.sharpe, b: sp.hold.sharpe, bench: "S&P 500" });
       rows.push({ name: "Four markets, each out below its 200-day average, checked monthly", where: "ES, NQ, gold and silver, " + al.first.slice(0, 4) + " to " + al.last.slice(0, 4), a: al.rules.m200.sharpe, b: al.hold.sharpe, bench: "the four markets" });
     }
-    M.strategies.forEach(function (s) { if (s.id !== "hold") rows.push({ name: s.label, where: "ES, NQ, gold and silver, out of sample", a: s.oos.sharpe, b: hold.oos.sharpe, bench: "ES" }); });
-    rows.push({ name: "Classic trend following", where: "33 futures markets, 2005 to 2024", a: D.stats.trend.sharpe, b: D.stats.hold_sp.sharpe, bench: "S&P 500" });
-    rows.push({ name: "S&P 500 plus the deep momentum agent", where: "33 futures markets, 2005 to 2024", a: D.stats.with_agent.sharpe, b: D.stats.hold_sp10.sharpe, bench: "S&P 500 at the same risk" });
-    rows.push({ name: "Deep momentum agent", where: "33 futures markets, 2005 to 2024", a: D.stats.agent.sharpe, b: D.stats.hold_sp.sharpe, bench: "S&P 500" });
-    rows.push({ name: "Deep momentum agent, 2005 to 2009", where: "through the financial crisis", a: D.periods[0].agent.sharpe, b: D.periods[0].hold_sp.sharpe, bench: "S&P 500" });
-    rows.push({ name: "Pattern swarm", where: "ES, NQ, gold and silver, 2019 to 2024", a: W.stats.swarm.all.sharpe, b: W.stats.hold_all.all.sharpe, bench: "the four markets" });
+    M.strategies.forEach(function (s) { if (s.id !== "hold") rows.push({ name: s.label, where: "ES, NQ, gold and silver, 2022 to 2026", a: s.oos.sharpe, b: hold.oos.sharpe, bench: "ES" }); });
+    rows.push({ name: "Classic trend following", where: "33 futures markets, 2005 to 2026", a: D.stats.trend.sharpe, b: D.stats.hold_sp.sharpe, bench: "S&P 500" });
+    rows.push({ name: "S&P 500 plus the deep momentum agent", where: "33 futures markets, 2005 to 2026", a: D.stats.with_agent.sharpe, b: D.stats.hold_sp10.sharpe, bench: "S&P 500 at the same risk" });
+    rows.push({ name: "Deep momentum agent", where: "33 futures markets, 2005 to 2026. Ahead from 2005 to 2009 (" + signed(D.periods[0].agent.sharpe, 2) + " against " + signed(D.periods[0].hold_sp.sharpe, 2) + "), behind since", a: D.stats.agent.sharpe, b: D.stats.hold_sp.sharpe, bench: "S&P 500" });
+    rows.push({ name: "Pattern swarm", where: "ES, NQ, gold and silver, 2019 to 2026", a: W.stats.swarm.all.sharpe, b: W.stats.hold_all.all.sharpe, bench: "the four markets" });
     var TM = window.TEAM; if (TM) { var tmT = TM.ladder.filter(function (r) { return r.kind === "team"; })[0], tmH = TM.ladder.filter(function (r) { return r.kind === "bench"; })[0];
       rows.push({ name: "The rebuilt desk: " + TM.ideas.length + " pattern ideas through a chain of command", where: "ES, NQ, gold and silver futures, " + TM.oos + " to " + TM.last.slice(0, 4), a: tmT.sharpe, b: tmH.sharpe, bench: "the four markets" }); }
-    rows.push({ name: "Elliott wave agent alone", where: "ES, NQ, gold and silver, 2019 to 2024", a: W.stats.solo_elliott.all.sharpe, b: W.stats.hold_all.all.sharpe, bench: "the four markets" });
+    var OR = window.ORCH; if (OR) {
+      rows.push({ name: "Selector agent, picks an expert from similar past months", where: "ES, NQ, gold and silver, 2005 to 2026", a: OR.s2.selector.sharpe, b: OR.s2.hold_sp.sharpe, bench: "S&P 500" });
+      rows.push({ name: "Six experts, equal shares", where: "ES, NQ, gold and silver, 2005 to 2026", a: OR.s2.blend.sharpe, b: OR.s2.hold_sp.sharpe, bench: "S&P 500" });
+      rows.push({ name: "Programmed team of nine specialists", where: "33 futures markets, 2005 to 2026", a: OR.s1.team.sharpe, b: OR.s1.hold_sp.sharpe, bench: "S&P 500" }); }
+    rows.push({ name: "Elliott wave agent alone", where: "ES, NQ, gold and silver, 2019 to 2026", a: W.stats.solo_elliott.all.sharpe, b: W.stats.hold_all.all.sharpe, bench: "the four markets" });
     rows.sort(function (x, y) { return (y.a - y.b) - (x.a - x.b); });
-    var won = rows.filter(function (r) { return r.a > r.b; });
-    root.appendChild(h("p", { class: "fig-text", text: won.length + " of the " + rows.length + " strategies tested on this site beat buying and holding on return per unit of risk, over the period each was tested on. Most of the winners manage risk or diversify rather than predict. Several margins are too narrow to mean anything, as the note under the table says. The winners are replayed day by day in the simulation below the table." }));
-    root.appendChild(K.table(["Strategy", "Tested on", "Its Sharpe", "Buy and hold", "Against", "Result"], rows.map(function (r) {
-      return { hot: r.a > r.b, cells: [r.name, r.where, signed(r.a, 2), signed(r.b, 2), r.bench, r.a > r.b ? "Beats buy and hold" : "Does not"] };
+    var won = rows.filter(function (r) { return r.a > r.b; }), BF = window.BEFORE;
+    function was(r) { var o = BF[r.name]; return o ? +o[0] > +o[1] : null; }
+    function names(l) { return l.map(function (r) { return r.name.replace(/, the (first|second) winner from the AI-strategy paper/, " (AI-strategy paper)"); }).join("; "); }
+    function lost() { var l = rows.filter(function (r) { return was(r) === true && !(r.a > r.b); }); return l.length ? " No longer ahead: " + names(l) + "." : ""; }
+    function gained() { var l = rows.filter(function (r) { return was(r) === false && r.a > r.b; }); return l.length ? " Newly ahead: " + names(l) + "." : ""; }
+    root.appendChild(h("p", { class: "fig-text", text: won.length + " of the " + rows.length + " strategies tested on this site beat buying and holding on return per unit of risk, over the period each was tested on. On the data to March 2024 it was " + Object.keys(BF).filter(function (k) { return +BF[k][0] > +BF[k][1]; }).length + " of " + Object.keys(BF).length + "."+ lost() + gained() + " Most of the winners manage risk or diversify rather than predict. Several margins are too narrow to mean anything, as the note under the table says. The winners are replayed day by day in the simulation below the table." }));
+    root.appendChild(K.table(["Strategy", "Tested on", "Its Sharpe", "Buy and hold", "Against", "Result", "To March 2024"], rows.map(function (r) {
+      return { hot: r.a > r.b, cells: [r.name, r.where, signed(r.a, 2), signed(r.b, 2), r.bench, r.a > r.b ? "Beats buy and hold" : "Does not", BF[r.name] ? BF[r.name][0] + " against " + BF[r.name][1] : "New test"] };
     })));
-    root.appendChild(h("p", { class: "fig-text muted", text: "Sharpe ratios after trading costs. Over a few years a Sharpe ratio is known only to within about half a point, so narrow wins and losses are not conclusive either way. Details for each are further down this page and on the trading agents page." }));
+    root.appendChild(h("p", { class: "fig-text muted", text: "Sharpe ratios after trading costs. The last column shows the same two numbers on the data to March 2024. Over a few years a Sharpe ratio is known only to within about half a point, so narrow wins and losses are not conclusive either way. Details for each are further down this page and on the trading agents page." }));
   }
 
   window.Swarm = {
@@ -243,7 +252,7 @@
       }).catch(function () { status.textContent = "The backtest could not load. Reload the page to try again."; });
     },
     scoreboard: function (root) {
-      Promise.all([K.loadScript("data/markets-data.js"), K.loadScript("data/deepmom-data.js"), K.loadScript("data/swarm-data.js"), K.loadScript("data/protect-data.js"), K.loadScript("data/paper-data.js"), K.loadScript("data/team-data.js")]).then(function () { if (root.isConnected) scoreboard(root); }).catch(function () {});
+      Promise.all([K.loadScript("data/markets-data.js"), K.loadScript("data/before-data.js"), K.loadScript("data/orchestration-data.js"), K.loadScript("data/deepmom-data.js"), K.loadScript("data/swarm-data.js"), K.loadScript("data/protect-data.js"), K.loadScript("data/paper-data.js"), K.loadScript("data/team-data.js")]).then(function () { if (root.isConnected) scoreboard(root); }).catch(function () {});
     },
     cleanup: function () { token++; if (stopBoard) { stopBoard(); stopBoard = null; } }
   };

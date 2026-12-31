@@ -75,7 +75,7 @@
     var trace = h("canvas", { class: "desk-trace", height: "150" }); panel("Equity, growth of 100", trace);
     var queue = h("ol", { class: "desk-queue" }); panel("Sent for sign-off", queue);
 
-    var t = B + 1, playing = !window.matchMedia("(prefers-reduced-motion: reduce)").matches, speed = 12, asked = 0, asks = [], busy = false, loopTimer = null;
+    var t = B + 1, playing = !window.matchMedia("(prefers-reduced-motion: reduce)").matches, speed = 12, clock = window.ReplayClock(60), asked = 0, asks = [], busy = false, loopTimer = null;
     playBtn.textContent = playing ? "Pause" : "Play";
 
     function biggest(key, i) { var best = codes[0]; codes.forEach(function (c) { if (Math.abs(S[c][key][i]) > Math.abs(S[best][key][i])) best = c; }); return best; }
@@ -185,17 +185,17 @@
       if (mine !== token || !root.isConnected) return;
       if (!playing || busy) return;
       busy = true;
-      var quiet = speed >= 12;
+      var quiet = speed >= 12, leap = quiet ? Math.max(2, Math.round(clock.step(N - B, 1))) : 1;
       day(t, quiet).then(function () {
         if (mine !== token || !root.isConnected) { busy = false; return; }
         sl.input.value = t; sl.set(t);
-        t = t + 1 >= N ? B + 1 : t + 1;
-        if (t === B + 1) board.clear();
+        var done = t >= N - 1, was = t; t = done ? B + 1 : Math.min(N - 1, t + leap);
+        if (quiet && !done) asks.forEach(function (a) { if (a.i > was && a.i < t) board.send("head", "human", "Sign-off requested: " + a.text + ".", "human", D[a.i].slice(5), true); });
         busy = false;
-        if (playing) loopTimer = setTimeout(loop, quiet ? 70 : 420 / speed);
+        if (playing) loopTimer = setTimeout(function () { if (done) board.clear(); loop(); }, done ? 8000 : quiet ? 70 : 420 / speed);
       });
     }
-    playBtn.addEventListener("click", function () { playing = !playing; playBtn.textContent = playing ? "Pause" : "Play"; if (playing) loop(); else { clearTimeout(loopTimer); loopTimer = null; } });
+    playBtn.addEventListener("click", function () { playing = !playing; playBtn.textContent = playing ? "Pause" : "Play"; if (playing) { clock.reset(); loop(); } else { clearTimeout(loopTimer); loopTimer = null; } });
     sl.input.addEventListener("input", function () { t = +sl.input.value; sl.set(t); asked = asks.filter(function (a) { return a.i <= t; }).length; panels(t); });
     panels(t);
     board.setVisibilityElements([tiles,route,book,heat,trace,queue]);

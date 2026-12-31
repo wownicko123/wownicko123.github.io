@@ -80,7 +80,7 @@
           '<li><a class="focus-row" href="#macro"><span class="focus-title">Macro dashboard</span><span class="focus-text">Money supply, yield-curve inversions, jobs, CPI and PPI, debt and gold, with a recession model scored out of sample.</span><span class="focus-go">Open dashboard</span></a></li>' +
           '<li><a class="focus-row" href="#desk"><span class="focus-title">The agent desk</span><span class="focus-text">A trading desk run as a team of agents, replayed message by message, with a person asked only when it matters.</span><span class="focus-go">Open dashboard</span></a></li>' +
           '<li><a class="focus-row" href="#agent"><span class="focus-title">Trading agents against buy and hold</span><span class="focus-text">A deep momentum network on 33 futures markets and an online-learning agent on four, each tested out of sample against buying and holding.</span><span class="focus-go">Open dashboard</span></a></li>' +
-          '<li><a class="focus-row" href="#markets"><span class="focus-title">Markets dashboard</span><span class="focus-text">Buy and hold with a trend filter backtested over 33 years, a swarm of pattern-reading agents, a 1,000-path forecast fan, and every strategy scored against buy and hold.</span><span class="focus-go">Open dashboard</span></a></li>' +
+          '<li><a class="focus-row" href="#markets"><span class="focus-title">Markets dashboard</span><span class="focus-text">Buy and hold with a trend filter backtested over 35 years, a swarm of pattern-reading agents, a 1,000-path forecast fan, and every strategy scored against buy and hold.</span><span class="focus-go">Open dashboard</span></a></li>' +
         '</ul>' +
       '</section>' +
 
@@ -275,14 +275,19 @@
     var el = html(
       '<div class="page wrap markets">' +
         '<header class="page-head"><h1>Markets</h1><p class="lede">The same discipline applied to liquid futures: S&amp;P 500 and Nasdaq 100 index futures, gold and silver. Correlations, return distributions, and strategies tested on data they were not tuned on.</p>' +
-        '<p class="disclaimer">Research on public historical data. It is not investment advice, and past results say little about future ones.</p></header>' +
+        '<p class="disclaimer">Every simulation now runs to late December 2026: futures to 29 December, currencies to 24 December, end of day. It is not investment advice, and past results say little about future ones.</p></header>' +
         '<p class="lead-text page-links"><a class="link" href="#macro">Macro dashboard</a><a class="link" href="#desk">The agent desk</a><a class="link" href="#agent">Trading agents against buy and hold</a></p>' +
         '<div class="lab" id="marketsRoot"></div>' +
         '<section class="lead-sec gloss-sec"><h2 class="section-title">What the terms mean</h2><div class="glossRoot"></div></section>' +
         '<section class="project-body"><section><h2 class="section-title">Method and data</h2><ul>' +
           '<li>Back-adjusted continuous futures prices from the open-source pysystemtrade project by Rob Carver. Daily returns are the change in the back-adjusted price over the previous actual contract price.</li>' +
-          '<li>Correlation needs prices taken at the same moment, so every market is sampled at 20:00 UTC each day. The source files mix closing rows and hourly prints that do not line up across markets, which understates correlation if left uncorrected.</li>' +
-          '<li>The sample starts in 2019, the first year all four markets have hourly prints on most days, and ends in March 2024, where the public data ends.</li>' +
+          '<li>Correlation needs prices taken at the same moment, so to March 2024 every market is sampled at 20:00 UTC each day. The source files mix closing rows and hourly prints that do not line up across markets, which understates correlation if left uncorrected.</li>' +
+          '<li>The sample starts in 2019, the first year all four markets have hourly prints on most days, and ran to March 2024, where that public data ends.</li>' +
+          '<li>From 1 April 2024, ES, NQ, gold and silver are daily closes of the nearest contract, originally from Yahoo Finance and taken from public copies on GitHub. From 16 December 2026 ES and NQ follow the cash S&amp;P 500 and Nasdaq 100. Each market closes at its own settlement time, so correlations with the metals may read slightly low from then on.</li>' +
+          '<li>Nearest-contract prices jump when one contract replaces the next. That gap is estimated from Treasury bill rates and removed from returns. On 2019 to March 2024, where both sources exist, the corrected returns came out up to about one percentage point a year higher than the original series.</li>' +
+          '<li>Forecast fans, futures ratios and the table of latest prices use nearest-contract prices throughout, without that correction.</li>' +
+          '<li>Currencies are the Federal Reserve\'s H.10 noon rates for the whole period from 2017.</li>' +
+          '<li>The wider set of markets has no free futures history after March 2024, so each one is carried on with the closest public series, less the cost of cash: share indices, exchange rates, bond returns worked out from government yields, and funds that hold oil, gas, copper and grain futures. On 2019 to March 2024 their weekly moves have a correlation of 0.84 to 0.99 with the original futures. Live cattle and lean hogs have no public series and stop in March 2024.</li>' +
           '<li>The code is in lab/prepare_markets.py and lab/markets.py.</li>' +
         '</ul></section></section>' +
       '</div>'
@@ -346,8 +351,8 @@
     var el = html(
       '<div class="page wrap markets">' +
         '<a class="back" href="#markets">Markets</a>' +
-        '<header class="page-head"><h1>Trading agents against buy and hold</h1><p class="lede">Two learning agents, each tested out of sample against simply buying and holding. First a deep momentum network trading 33 futures markets over nineteen years, then an online-learning agent on four markets, replayed decision by decision.</p><p class="disclaimer">' + esc(G.note) + '</p></header>' +
-        '<section class="lead-sec"><h2 class="section-title">A deep momentum agent on 33 markets</h2><p class="lead-text">An LSTM reads each market\'s recent trend and outputs a position between fully short and fully long. It is trained to maximise return per unit of risk after trading costs, not to forecast prices. Equities, bonds, currencies, metals, energy and agricultural futures, 2005 to March 2024.</p></section>' +
+        '<header class="page-head"><h1>Trading agents against buy and hold</h1><p class="lede">Two learning agents, each tested out of sample against simply buying and holding. First a deep momentum network trading 33 futures markets over nearly twenty-two years, then an online-learning agent on four markets, replayed decision by decision.</p><p class="disclaimer">' + esc(G.note) + '</p></header>' +
+        '<section class="lead-sec"><h2 class="section-title">A deep momentum agent on 33 markets</h2><p class="lead-text">An LSTM reads each market\'s recent trend and outputs a position between fully short and fully long. It is trained to maximise return per unit of risk after trading costs, not to forecast prices. Equities, bonds, currencies, metals, energy and agricultural futures, 2005 to December 2026. Two of the 33, cattle and hogs, stop in March 2024.</p></section>' +
         '<div class="lab" id="deepRoot"></div>' +
         '<section class="lead-sec"><h2 class="section-title">An online-learning agent on four markets</h2><p class="lead-text">' + esc(G.lede) + '</p></section>' +
         '<div class="lab" id="agentRoot"></div>' +
@@ -710,6 +715,6 @@
   /* ---------- start ---------- */
   try { window.history.scrollRestoration = "manual"; } catch (e) {}
   applyMotion();
-  go(fromHash() || "home", true);
+  go(fromHash() || "markets", true);
   window.requestAnimationFrame(frame);
 })();

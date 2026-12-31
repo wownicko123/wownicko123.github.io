@@ -24,15 +24,15 @@
   /* Every candidate, built from the section it belongs to. */
   function candidates() {
     var M = window.MARKETS, D = window.DEEPMOM, P = window.Paper, T = window.Protect, TM = window.TEAM, out = [], r, c;
-    r = P.slice(P.run("SILVER", "held"), "paper");
+    r = P.slice(P.run("SILVER", "held"), "recent");
     out.push({ id: "p1", name: "Buy the dip in an uptrend (AI-strategy paper, profile 1)", market: "Silver futures", on: "silver futures", bench: "silver", ann: 252, d: r.d, s: r.ret, b: r.bh, pos: r.pos,
       how: "Buys when the 14-day RSI falls below 30 while the price is above its 200-day average, and holds until the RSI is back above 50. Out of the market the rest of the time." });
-    r = P.slice(P.run("US20", "flat"), "paper");
+    r = P.slice(P.run("US20", "flat"), "recent");
     out.push({ id: "p2", name: "Stay out (AI-strategy paper, profile 2)", market: "US long bond futures", bench: "the long bond", ann: 252, d: r.d, s: r.ret, b: r.bh, pos: r.pos,
       how: "Holds no position at all. It wins only because the market it would have held fell over the period, which is how the paper scored it too." });
-    c = D.dates.findIndex(function (x) { return x >= "2010-01-01"; });
-    out.push({ id: "deep", name: "Deep momentum agent through the financial crisis", market: "33 futures markets, weekly", on: "33 futures markets at weekly steps", bench: "the S&P 500", ann: 52, d: D.dates.slice(0, c), s: rets(D.growth.agent.slice(0, c)), b: rets(D.growth.hold_sp.slice(0, c)), pos: null,
-      how: "A neural network sizes long and short positions across shares, bonds, currencies, metals, energy and crops. From 2010 on it lagged the S&P 500; the trading agents page has the whole record." });
+    c = D.dates.length;
+    out.push({ id: "deep", name: "Deep momentum agent", market: "33 futures markets, weekly", on: "33 futures markets at weekly steps", bench: "the S&P 500", ann: 52, d: D.dates.slice(0, c), s: rets(D.growth.agent.slice(0, c)), b: rets(D.growth.hold_sp.slice(0, c)), pos: null,
+      how: "A neural network sizes long and short positions across shares, bonds, currencies, metals, energy and crops. It beat the S&P 500 from 2005 to 2009, through the financial crisis, and has lagged it since." });
     ["equalrisk", "volman"].forEach(function (id) {
       var s = M.strategies.filter(function (x) { return x.id === id; })[0], hold = M.strategies.filter(function (x) { return x.id === "hold"; })[0], a = M.oos_start;
       out.push({ id: id, name: s.label, market: "ES, NQ, gold and silver futures, out of sample", on: "ES, NQ, gold and silver futures, on the out-of-sample period only", bench: "S&P 500 futures", ann: 252, d: M.dates.slice(a), s: s.ret.slice(a).map(function (v) { return v / 1e5; }), b: hold.ret.slice(a).map(function (v) { return v / 1e5; }), pos: null, how: s.desc });
@@ -42,6 +42,8 @@
       out.push({ id: "x50" + m[0], name: m[1] + ", out while the 50-day average is below the 200-day", market: m[1] + " futures", bench: "the " + m[1], ann: 252, d: r.d, s: r.ret, b: r.bh, pos: r.pos,
         how: "Holds the index, and steps into cash on the day after its 50-day average closes below its 200-day average. Steps back in when it closes above." });
     });
+    if (window.ORCH) { var O = window.ORCH; [["selector", "Selector agent", "Each month an agent finds the 36 most similar months in the past and hands the book to whichever of six experts did best after them."], ["blend", "Six experts, equal shares", "An index holder, a diversifier, two trend followers, a metals holder and a dip buyer each run a sixth of the book, with nobody choosing between them."]].forEach(function (q) {
+      out.push({ id: q[0], name: q[1], market: "ES, NQ, gold and silver futures, weekly", on: "ES, NQ, gold and silver futures at weekly steps", bench: "the S&P 500", ann: 52, d: O.dates, s: rets(O.growth[q[0]]), b: rets(O.growth.hold_sp), pos: null, how: q[2] }); }); }
     if (TM) { var ln = function (k) { return TM.curves.lines.filter(function (l) { return l.kind === k; })[0].y; };
       out.push({ id: "team", name: "The rebuilt desk: pattern analysts through a chain of command", market: "ES, NQ, gold and silver futures, weekly", on: "ES, NQ, gold and silver futures at weekly steps", bench: "the four markets", ann: 52, d: TM.curves.d, s: rets(ln("team")), b: rets(ln("bench")), pos: null,
         how: "Analysts for the Hunt volatility funnel, Elliott wave, ICT and LIT each trade the drawings that worked over the previous ten years. Researchers weigh the case for and against, a trader sets the target, a risk team sizes it and a manager approves." }); }
@@ -49,17 +51,17 @@
     out.push({ id: "rsi2", name: "Two-day RSI dip buying", market: "S&P 500 futures", bench: "the S&P 500", ann: 252, d: r.d, s: r.ret, b: r.bh, pos: r.pos,
       how: "Buys when the two-day RSI falls below 10 while the index is above its 200-day average, and sells when it closes back above its five-day average." });
     out.forEach(function (m) { m.S = stats(m.s, m.ann); m.B = stats(m.b, m.ann); m.onReturn = m.S.total > m.B.total; m.onRisk = m.S.sharpe > m.B.sharpe; });
-    return out.filter(function (m) { return m.onRisk; }).sort(function (a, b) { return (b.onReturn - a.onReturn) || ((b.S.sharpe - b.B.sharpe) - (a.S.sharpe - a.B.sharpe)); });
+    return out.sort(function (a, b) { return (b.onRisk - a.onRisk) || (b.onReturn - a.onReturn) || ((b.S.sharpe - b.B.sharpe) - (a.S.sharpe - a.B.sharpe)); });
   }
 
   function build(root) {
-    var UI = window.UI, h = UI.h, num = UI.num, K = window.LabKit, me = { alive: true }, list = candidates(), m = list[0], scaleOn = false, i = 0, playing = false, speed = 1, timer = null, V;
+    var UI = window.UI, h = UI.h, num = UI.num, K = window.LabKit, me = { alive: true }, list = candidates(), m = list.filter(function (x) { return x.id === "equalrisk"; })[0] || list[0], scaleOn = false, i = 0, playing = false, speed = 1, timer = null, V;
     live.push(me);
     function signed(x, d) { return (x > 0 ? "+" : x < 0 ? "-" : "") + num(Math.abs(x), d); }
     var pick = h("select", { class: "mx-pick", id: "wn-pick", "aria-label": "Strategy to replay" });
-    [["Made more, with a better return for its risk", true], ["Made less, but a better return for its risk", false]].forEach(function (g) {
+    [["Made more, with a better return for its risk", function (x) { return x.onRisk && x.onReturn; }], ["Made less, but a better return for its risk", function (x) { return x.onRisk && !x.onReturn; }], ["Ahead for part of the record, behind over all of it", function (x) { return !x.onRisk; }]].forEach(function (g) {
       var og = h("optgroup", { label: g[0] }), n = 0;
-      list.forEach(function (x) { if (x.onReturn === g[1]) { og.appendChild(h("option", { value: x.id, text: x.name + " (" + x.market + ")" })); n++; } });
+      list.forEach(function (x) { if (g[1](x)) { og.appendChild(h("option", { value: x.id, text: x.name + " (" + x.market + ")" })); n++; } });
       if (n) pick.appendChild(og);
     });
     var play = h("button", { class: "mini-btn", type: "button", text: "Play the simulation" });
@@ -107,7 +109,7 @@
       if (i >= V.n - 1) {
         var S = V.S, B = m.B, kids = ["Finished. 100 became " + num(V.es[i], 1) + " in the strategy and " + num(V.eb[i], 1) + " in buy and hold. Sharpe ratio " + num(S.sharpe, 2) + " against " + num(B.sharpe, 2) + ", worst fall " + num(S.maxdd, 0) + "% against " + num(B.maxdd, 0) + "%. "];
         if (V.es[i] > V.eb[i]) kids.push(h("span", { class: "pp-win", text: "Beat buy and hold on return" }), " ");
-        kids.push(h("span", { class: "pp-win", text: "Beat buy and hold on return for its risk" }));
+        if (m.onRisk) kids.push(h("span", { class: "pp-win", text: "Beat buy and hold on return for its risk" })); else kids.push("It no longer beats buy and hold on return for its risk.");
         kids.forEach(function (x) { verdict.appendChild(typeof x === "string" ? document.createTextNode(x) : x); });
       } else verdict.textContent = "Running: " + m.d[i] + ". Strategy " + num(V.es[i], 1) + ", buy and hold " + num(V.eb[i], 1) + ".";
     }
@@ -121,7 +123,7 @@
     function load(full) {
       stop(); V = view(); sl.input.max = V.n - 1; if (full || i > V.n - 1) i = V.n - 1; sl.input.value = i; sl.set(i);
       how.textContent = m.how + " Replayed on " + (m.on || m.market) + ", " + m.d[0].slice(0, 7) + " to " + m.d[V.n - 1].slice(0, 7) + ", after trading costs.";
-      note.textContent = m.onReturn ? (m.S.vol > 0 ? "As traded, it finished ahead and took less risk doing it. The same-risk view scales the strategy up after the fact so both lines swing equally; it is a way to see a Sharpe ratio, not a rule anyone could have traded in advance."
+      note.textContent = !m.onRisk ? "This strategy beat buy and hold for part of this record but not over all of it: Sharpe ratio " + num(m.S.sharpe, 2) + " against " + num(m.B.sharpe, 2) + "." : m.onReturn ? (m.S.vol > 0 ? "As traded, it finished ahead and took less risk doing it. The same-risk view scales the strategy up after the fact so both lines swing equally; it is a way to see a Sharpe ratio, not a rule anyone could have traded in advance."
         : "It never held a position, so there is no risk to scale and nothing to see beyond a flat line beating a falling one.")
         : "As traded, this strategy made less than buy and hold, " + signed(m.S.total, 0) + "% against " + signed(m.B.total, 0) + "%, because it spent most days in cash. It wins only on return for the risk taken. The same-risk view shows that by scaling the strategy " + num(m.B.vol / m.S.vol, 1) + " times after the fact so both lines swing equally; switch to as traded to see the money actually made.";
       scaleSeg.textContent = "";
@@ -132,7 +134,7 @@
     play.addEventListener("click", function () { if (playing) { stop(); return; } playing = true; play.textContent = "Pause"; if (i >= V.n - 1) i = 0; tick(); });
     sl.input.addEventListener("input", function () { stop(); i = +sl.input.value; sl.set(i); draw(); });
     pick.value = m.id; scaleOn = !m.onReturn && m.S.vol > 0; load(true);
-    root.appendChild(h("p", { class: "fig-text muted", text: list.length + " strategies are replayed here, " + list.filter(function (x) { return x.onReturn; }).length + " of which also finished with more money. Each win holds for the period shown and no further: the sections below test the same rules on other markets and longer histories, where most of them fade. Two narrow winners on the scoreboard, classic trend following and the S&P 500 with the deep momentum agent, are left out because only weekly curves are stored for them, and at that resolution their margin is gone. A replay of backtests on historical data, not investment advice." }));
+    root.appendChild(h("p", { class: "fig-text muted", text: list.length + " strategies are replayed here, every one of them to late December 2026. Each has beaten buy and hold on return for the risk taken over at least part of its record. Over the whole replay " + list.filter(function (x) { return x.onRisk; }).length + " do, and " + list.filter(function (x) { return x.onRisk && x.onReturn; }).length + " of those also finished with more money. Each win holds for the period shown and no further: the sections below test the same rules on other markets and longer histories, where most of them fade. Classic trend following and the S&P 500 with the deep momentum agent are left out because only weekly curves are stored for them. A replay of backtests on historical data, not investment advice." }));
     me.stop = stop;
     if(window.DemoPlayback)window.DemoPlayback.bind(root.querySelector(".plot"),play,root);
     K.enhance(root);
@@ -141,7 +143,7 @@
   window.Winners = {
     mount: function (root) {
       var K = window.LabKit, h = window.UI.h, status = h("p", { class: "muted lab-status", text: "Loading the backtests." }); root.appendChild(status);
-      return Promise.all([K.loadScript("data/markets-data.js"), K.loadScript("data/deepmom-data.js"), K.loadScript("data/protect-data.js"), K.loadScript("data/paper-data.js"), K.loadScript("data/team-data.js"), K.loadScript(K.PLOTLY_URL)]).then(function () { if (!root.isConnected) return; root.removeChild(status); build(root); })
+      return Promise.all([K.loadScript("data/markets-data.js"), K.loadScript("data/orchestration-data.js"), K.loadScript("data/deepmom-data.js"), K.loadScript("data/protect-data.js"), K.loadScript("data/paper-data.js"), K.loadScript("data/team-data.js"), K.loadScript(K.PLOTLY_URL)]).then(function () { if (!root.isConnected) return; root.removeChild(status); build(root); })
         .catch(function (e) { status.textContent = "The simulation could not load. Reload the page to try again."; if (window.console) console.error(e); });
     },
     cleanup: function () { live.forEach(function (m) { m.alive = false; if (m.stop) m.stop(); }); live = []; },
