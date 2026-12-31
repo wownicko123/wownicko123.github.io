@@ -39,73 +39,30 @@
   function signed(x, d) { return (x > 0 ? "+" : x < 0 ? "-" : "") + num(Math.abs(x), d); }
 
   /* ---------- TradingView widgets ---------- */
-  // The live site uses TradingView widgets here. A private page can't load them, so the same
-  // slots are drawn from the page's own closing prices.
+  function tv(slot, file, config, height) {
+    slot.textContent = "";
+    var wrap = h("div", { class: "tradingview-widget-container tv" });
+    wrap.style.height = height + "px";
+    var inner = h("div", { class: "tradingview-widget-container__widget" });
+    inner.style.height = "100%"; inner.style.width = "100%";
+    var note = h("p", { class: "tv-note" });
+    note.appendChild(h("a", { class: "link", href: "https://www.tradingview.com/", target: "_blank", rel: "noopener nofollow", text: "Live market data by TradingView" }));
+    var s = document.createElement("script");
+    s.type = "text/javascript"; s.async = true;
+    s.src = "https://s3.tradingview.com/external-embedding/" + file;
+    s.text = JSON.stringify(config);
+    s.onerror = function () {
+      wrap.classList.add("tv-off");
+      inner.textContent = "The live TradingView chart can't load in this preview. It appears once the site is opened from your computer or a web host.";
+    };
+    wrap.appendChild(inner); wrap.appendChild(s);
+    slot.appendChild(wrap); slot.appendChild(note);
+  }
   var TV_SYMBOLS = [
-    { id: "ES", label: "S&P 500 futures" }, { id: "NQ", label: "Nasdaq 100 futures" }, { id: "GC", label: "Gold futures" }, { id: "SI", label: "Silver futures" },
-    { id: "EUR", label: "EUR/USD" }, { id: "GBP", label: "GBP/USD" }, { id: "JPY", label: "USD/JPY" }, { id: "CHF", label: "USD/CHF" }, { id: "AUD", label: "AUD/USD" }, { id: "CAD", label: "USD/CAD" }
+    { id: "FOREXCOM:SPXUSD", label: "S&P 500" }, { id: "FOREXCOM:NSXUSD", label: "Nasdaq 100" },
+    { id: "OANDA:XAUUSD", label: "Gold" }, { id: "OANDA:XAGUSD", label: "Silver" },
+    { id: "CME_MINI:ES1!", label: "ES futures" }, { id: "CME_MINI:NQ1!", label: "NQ futures" }
   ];
-  var FLIP = { JPY: 1, CHF: 1, CAD: 1 };
-  function series(id) {
-    var P = window.PAIRS, M = window.MARKETS;
-    if (P.fut_close[id]) return { d: M.dates, v: P.fut_close[id], dp: id === "SI" ? 2 : id === "GC" ? 1 : 2 };
-    return { d: P.fx.dates, v: FLIP[id] ? P.fx.px[id].map(function (x) { return 1 / x; }) : P.fx.px[id], dp: id === "JPY" ? 2 : 4 };
-  }
-  function pct(a, b) { var c = 100 * (a / b - 1); return signed(c, 2) + "%"; }
-  function tapeSlot(slot) {
-    function run() {
-      return TV_SYMBOLS.map(function (s) {
-        var x = series(s.id), n = x.v.length - 1, up = x.v[n] >= x.v[n - 1];
-        return h("span", {}, [s.label, h("b", { text: num(x.v[n], x.dp) }), h("i", { class: up ? "up" : "dn", text: pct(x.v[n], x.v[n - 1]) })]);
-      });
-    }
-    slot.textContent = "";
-    var second = h("div", { "aria-hidden": "true" }, run()); second.style.display = "inline-block";
-    var first = h("div", {}, run()); first.style.display = "inline-block";
-    slot.appendChild(h("div", { class: "tape", "aria-label": "Latest closing prices and one-day changes" }, [h("div", { class: "tape-run" }, [first, second])]));
-  }
-  function crossSlot(slot) {
-    var F = window.PAIRS.fx, C2 = ["EUR", "USD", "JPY", "GBP", "CHF", "AUD", "CAD"], n = F.dates.length - 1;
-    function usd(c, i) { return c === "USD" ? 1 : F.px[c][i]; }
-    var body = C2.map(function (a) {
-      return h("tr", {}, [h("th", { scope: "row", text: a })].concat(C2.map(function (b) {
-        if (a === b) return h("td", { text: "" });
-        var now = usd(a, n) / usd(b, n), was = usd(a, n - 1) / usd(b, n - 1);
-        return h("td", { class: now >= was ? "up" : "dn", text: num(now, now > 20 ? 2 : now < 0.05 ? 5 : 4) });
-      })));
-    });
-    slot.textContent = "";
-    slot.appendChild(h("div", { class: "table-wrap xr" }, [h("table", { class: "data" }, [h("thead", {}, [h("tr", {}, [h("th", { text: "" })].concat(C2.map(function (c) { return h("th", { scope: "col", text: c }); })))]), h("tbody", {}, body)])]));
-    slot.appendChild(h("p", { class: "plot-cap", text: "One unit of the row currency in the column currency. Green rose on the day, red fell. Federal Reserve noon rates." }));
-  }
-  var chartRange = "All";
-  function chartSlot(slot, id) {
-    var K = window.LabKit, C = K.colors, x = series(id), n = x.v.length, name = TV_SYMBOLS.filter(function (s) { return s.id === id; })[0].label;
-    var SPAN = { "3M": 63, "6M": 126, "1Y": 252, "3Y": 756, "All": n };
-    function avg(w) { var o = [], s = 0; for (var i = 0; i < n; i++) { s += x.v[i]; if (i >= w) s -= x.v[i - w]; o.push(i < w - 1 ? null : s / w); } return o; }
-    var a50 = avg(50), a200 = avg(200), box = h("div", { class: "plot" }), title = h("h3", { class: "plot-title" });
-    box.style.height = K.scaled(400) + "px";
-    slot.textContent = "";
-    slot.appendChild(h("div", { class: "controls" }, [K.seg("Range", Object.keys(SPAN).map(function (k) { return { id: k, label: k }; }), chartRange, function (k) { chartRange = k; paint(); })]));
-    slot.appendChild(h("div", { class: "viz" }, [title, box]));
-    function paint() {
-      var a = Math.max(0, n - SPAN[chartRange]), d = x.d.slice(a), v = x.v.slice(a), up = v[v.length - 1] >= v[0], col = up ? "#00a888" : "#e24d8b";
-      title.textContent = name + ": " + num(v[v.length - 1], x.dp) + ", " + pct(v[v.length - 1], v[0]) + " since " + d[0];
-      K.plot(box, [
-        { x: d, y: v, mode: "lines", name: "Close", line: { color: col, width: 2.2 }, hovertemplate: "%{y:.4~f}<extra>Close</extra>" },
-        { x: d, y: a50.slice(a), mode: "lines", name: "50-day average", line: { color: C.GOLD, width: 1.4 }, hovertemplate: "%{y:.4~f}<extra>50-day</extra>" },
-        { x: d, y: a200.slice(a), mode: "lines", name: "200-day average", line: { color: C.BLUE, width: 1.4, dash: "dash" }, hovertemplate: "%{y:.4~f}<extra>200-day</extra>" }
-      ], { margin: { r: 20 } });
-    }
-    paint();
-  }
-  function tv(slot, file, config) {
-    if (file.indexOf("ticker-tape") >= 0) return tapeSlot(slot);
-    if (file.indexOf("cross-rates") >= 0) return crossSlot(slot);
-    if (file.indexOf("advanced-chart") >= 0) return chartSlot(slot, config.symbol);
-    slot.textContent = "";
-    slot.appendChild(h("p", { class: "fig-text" }, ["The live calendar runs on the public site. ", h("a", { class: "link", href: "https://wownicko123.github.io/#macro", target: "_blank", rel: "noopener", text: "Open the calendar" })]));
-  }
 
   /* ---------- the dashboard ---------- */
   function build(root) {
@@ -125,7 +82,7 @@
     // live tape
     var tape = h("div", { class: "tv-slot" });
     root.appendChild(tape);
-    tv(tape, "embed-widget-ticker-tape.js", { symbols: TV_SYMBOLS, showSymbolLogo: true, isTransparent: true, displayMode: "adaptive", colorTheme: "dark", locale: "en" }, 78);
+    tv(tape, "embed-widget-ticker-tape.js", { symbols: TV_SYMBOLS.map(function (s) { return { proName: s.id, description: s.label }; }), showSymbolLogo: true, isTransparent: true, displayMode: "adaptive", colorTheme: "dark", locale: "en" }, 78);
 
     // latest closes
     var sL = K.fig(root, "Where things stand", "Closing prices and price changes for the nearest futures contract, and dollar rates for the currencies. Volatility is over the last 60 trading days, annualised.");
@@ -261,7 +218,7 @@
     })));
     var g8b = h("div", { class: "plot-grid" }); s8.appendChild(g8b);
     var c8c = h("div", { class: "viz" }, [h("h3", { class: "plot-title", text: "How the dollar pairs move together, " + PR.fx.from.slice(0, 4) + " to " + PR.fx.to.slice(0, 4) })]), b8c = h("div", { class: "plot" }); b8c.style.height = K.scaled(340) + "px"; c8c.appendChild(b8c); g8b.appendChild(c8c);
-    var c8d = h("div", { class: "viz" }, [h("h3", { class: "plot-title", text: "Cross rates, " + PR.fx.to })]), tvX = h("div", { class: "tv-slot" }); c8d.appendChild(tvX); g8b.appendChild(c8d);
+    var c8d = h("div", { class: "viz" }, [h("h3", { class: "plot-title", text: "Live cross rates" })]), tvX = h("div", { class: "tv-slot" }); c8d.appendChild(tvX); g8b.appendChild(c8d);
     tv(tvX, "embed-widget-forex-cross-rates.js", { width: "100%", height: 400, currencies: ["EUR", "USD", "JPY", "GBP", "CHF", "AUD", "CAD"], isTransparent: true, colorTheme: "dark", locale: "en" }, 400);
 
     function crossSeries(x) {
@@ -321,7 +278,7 @@
     notes.push("The out-of-sample window is " + num(M.years_oos, 1) + " years. Over that span a Sharpe ratio carries a standard error of roughly " + num(seErr, 1) + ", so small differences between rules mean little.");
     K.findings(root, "What the test period showed", notes);
 
-    var s7 = K.fig(root, "Price charts", "Daily closes with their 50-day and 200-day averages. Pick a market and a range, or drag to zoom.");
+    var s7 = K.fig(root, "Live charts", "Current prices from TradingView. Pick a market, or type any symbol into the chart.");
     var tvSym = TV_SYMBOLS[0].id, tvSlot = h("div", { class: "tv-slot" });
     s7.appendChild(h("div", { class: "controls" }, [K.seg("Market", TV_SYMBOLS, tvSym, function (id) { tvSym = id; drawTv(); })]));
     s7.appendChild(tvSlot);
