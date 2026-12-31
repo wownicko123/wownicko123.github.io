@@ -715,6 +715,6 @@
   /* ---------- start ---------- */
   try { window.history.scrollRestoration = "manual"; } catch (e) {}
   applyMotion();
-  go(fromHash() || "markets", true);
+  go(fromHash() || "home", true);
   window.requestAnimationFrame(frame);
 })();
