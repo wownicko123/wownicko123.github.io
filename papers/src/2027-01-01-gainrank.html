@@ -1,12 +1,21 @@
 <!--meta
 {
  "title": "GainRank",
+ "paper_title": "GainRank: Marginal-Gain Reranking for Deep-Research Agents",
+ "authors": [
+  "Haodong Chen",
+  "Shuai Wang",
+  "Shengyao Zhuang",
+  "Guido Zuccon",
+  "Teerapong Leelanupab"
+ ],
+ "institutions": "The University of Queensland and Keenable.ai",
  "headline": "Search agents do better when the reranker knows what they have already read",
  "summary": "A 0.6B reranker that scores what a page would add, not just how well it matches, lifted a research agent from 41.7% to 58.8% on hard questions.",
  "topic": "retrieval",
  "arxiv": "2612.49492",
  "status": "preprint, posted 30 December 2026",
- "minutes": 9
+ "minutes": 11
 }
 -->
 <style>
@@ -33,8 +42,18 @@
 <div>
 <div class="meta">@@META@@</div>
 <h1>Search agents do better when the reranker knows what they have already read</h1>
-<p>A research agent searches, reads and searches again. Its reranker, the step that reorders results before the agent sees them, usually scores each page against the latest query alone. So it keeps offering pages that repeat what the agent knows. This paper trains a small reranker to score what a page would add. With one common retriever, accuracy rose from 41.7% to 58.8%, using about a fifth fewer prompt tokens.</p>
+@@CREDIT@@
 </div>
+<figure class="brief"><figcaption>Same search results, same-sized model, different question</figcaption><p class="lane">Usual way</p><div class="row"><div>100 search results</div><div>Which match the query?</div><div><span class="big">49.6%</span>answered correctly</div></div><p class="lane">GainRank</p><div class="row best"><div>100 search results</div><div>Which add something new?</div><div><span class="big">58.8%</span>answered correctly</div></div></figure>
+<div class="tldr"><h2>TL;DR</h2>
+<dl class="extract"><div><dt>Problem</dt><dd>Research agents search, read and search again. The ranking step between usually looks only at the latest query, so it keeps offering pages that repeat what the agent knows.</dd></div><div><dt>Idea</dt><dd>Score each page by what it would add. A large model labels past searches once, and a small, cheap reranker learns to copy its judgement.</dd></div><div><dt>Result</dt><dd>Accuracy on 830 hard questions rose from 41.7% with no reranking, and 49.6% with a standard reranker of the same size, to 58.8%.</dd></div><div><dt>Watch out</dt><dd>With the strongest retrievers and a long turn limit, a reranker five times larger still finished slightly ahead. The code is not out yet.</dd></div></dl>
+<h3>The benefits</h3><ul class="gains"><li><b>Better answers</b><strong>41.7% to 58.8%</strong>Compared with no reranking, using the same agent and the same search engine.</li><li><b>Lower running cost</b><strong>About 21% fewer tokens</strong>Runs were shorter too, at 57.7 steps on average, down from 68.9. This leaves out the cost of the reranker itself.</li><li><b>Smaller models go further</b><strong>30.5% beats 22.4%</strong>A 4B agent with GainRank beat a 27B agent from the same family with no reranking.</li><li><b>Easy to add</b><strong>One part changes</strong>The search engine, its index and the agent all stay as they are.</li></ul></div>
+</div></header>
+
+<div class="navw"><nav class="in scroll nav" aria-label="Sections"><a href="#see">See it work</a><a href="#how">How it works</a><a href="#architecture">Architecture</a><a href="#results">Results</a><a href="#maths">Maths</a><a href="#demo">Try it</a><a href="#build">Build it</a><a href="#work">At work</a><a href="#recipe">Recipe</a><a href="#words">Plain words</a><a href="#limits">Limits</a></nav></div>
+
+<section class="hero" id="see"><div class="in">
+<div><h2>See it work</h2><p style="margin-top:14px">Here an agent has to find four facts. Read a few pages with each ranking and watch how quickly it finds them.</p></div>
 <div>
 <p class="q">What would it cost to leave this supplier early?</p>
 <div class="sw"><button id="m0" aria-pressed="true">Rank by relevance</button><button id="m1" aria-pressed="false">Rank by gain</button></div>
@@ -43,9 +62,7 @@
 <div class="facts" id="facts"></div>
 <p class="note">Switch the ranking and watch the facts. This is a toy example, not the paper's data.</p>
 </div>
-</div></header>
-
-<div class="navw"><nav class="in scroll nav" aria-label="Sections"><a href="#how">How it works</a><a href="#results">Results</a><a href="#maths">Maths</a><a href="#demo">Try it</a><a href="#build">Build it</a><a href="#work">At work</a><a href="#recipe">Recipe</a><a href="#limits">Limits</a></nav></div>
+</div></section>
 
 <section id="how"><div class="in">
 <h2>A big model answers two yes/no questions, and a small one learns to copy it</h2>
@@ -57,27 +74,45 @@
 </div>
 </div></section>
 
+<section id="architecture"><div class="in">
+<h2>The architecture: trained once offline, then placed inside the search loop</h2>
+<p>Only the reranker is new. Select any box to see what goes in and what comes out.</p>
+<figure class="arch"><figcaption>The whole system</figcaption>
+<p class="lane">Offline, once</p>
+<div class="flow"><button class="node data" aria-pressed="false" data-i="In: questions the agent answered correctly. Out: the state of every search, which is the question, the reasoning, the query and what had been read by then.">Recorded agent runs<small>5,638 runs, 49,355 searches</small></button><button class="node" aria-pressed="false" data-i="A classic keyword search. In: each recorded query. Out: 50 candidates, including pages already shown or read, so the model can learn to push them down.">BM25 retriever<small>Top 50 results per search</small></button><button class="node" aria-pressed="false" data-i="In: one candidate and the search state, with pages already read in full. Out: the probability that it is relevant, and the probability that it is already covered.">Large judge<small>Qwen3.5-27B, two yes/no questions</small></button><button class="node data" aria-pressed="false" data-i="In: the two probabilities. Out: one number from 0 to 1 for each of about 2.45 million candidates.">Gain labels<small>relevant × (1 − covered)</small></button><button class="node key" aria-pressed="false" data-i="In: the search state, a candidate and its gain label. Out: a small model that predicts gain directly, so the large judge is not needed again.">Train GainRank<small>Qwen3-Reranker-0.6B, all weights</small></button></div>
+<p class="lane">Live, at every search</p>
+<div class="flow"><button class="node" aria-pressed="false" data-i="In: the question and everything read so far. Out: some reasoning and the next search query.">Agent<small>Thinks, then writes a query</small></button><button class="node" aria-pressed="false" data-i="In: the query. Out: 100 candidates. The paper tried eight retrievers without changing any of them.">Any retriever<small>Top 100 results</small></button><button class="node key" aria-pressed="false" data-i="In: the question, reasoning, query, notes on pages read, and one candidate. Out: a score. Higher means useful and not yet covered.">GainRank<small>Scores all 100 one at a time</small></button><button class="node data" aria-pressed="false" data-i="In: 100 scores. Out: the ten best, in order, as short snippets.">Top 10<small>Shown as short snippets</small></button><button class="node" aria-pressed="false" data-i="In: ten snippets. Out: the full text of any page it opens, and a short note on what it learned.">Agent reads<small>Opens a page, writes a note</small></button></div>
+<p class="back-to">Each note joins the visit history, and the next search begins</p>
+<output aria-live="polite"></output></figure>
+<figure class="arch"><figcaption>Inside GainRank, for one candidate</figcaption>
+<div class="flow"><button class="node data" aria-pressed="false" data-i="In order: the question, the reasoning, the query, the visit history as titles and notes, and last the first 512 tokens of the candidate. If it is too long, the oldest history goes first.">One long input<small>Up to 8,192 tokens</small></button><button class="node" aria-pressed="false" data-i="The neural network itself. It is a cross-encoder, which means it reads the search state and the candidate together, so it can compare the candidate with what was already read.">Transformer<small>0.6 billion parameters</small></button><button class="node" aria-pressed="false" data-i="Only the final token position is used. The model gives one raw score for the word yes and one for the word no.">Last position<small>Scores for yes and no</small></button><button class="node key" aria-pressed="false" data-i="The gap between the two raw scores. Candidates are sorted by this number, and no text is generated.">Rank score<small>yes minus no</small></button></div>
+<output aria-live="polite"></output></figure>
+</div></section>
+
 <section id="results" class="zone"><div class="in">
 <h2>Three results worth remembering</h2>
-<div class="fig"><div><h3>A 0.6B reranker came out ahead of one five times its size</h3><p>This is BrowseComp-Plus, 830 hard research questions over about 100,000 web pages, with a small general-purpose embedding model as retriever. GainRank also cut the average run from 68.9 steps to 57.7. Its edge over monoT5 is not statistically significant.</p></div><div><div class="leg"><span class="g">No reranking</span><span class="k">Relevance rerankers</span><span>GainRank</span></div><div id="c1"></div><p class="note">Share of questions answered correctly</p></div></div>
+<div class="fig"><div><h3>A 0.6B reranker came out ahead of one five times its size</h3><p>This is BrowseComp-Plus, 830 hard research questions over about 100,000 web pages, with a small general-purpose embedding model as retriever. GainRank also cut the average run from 68.9 steps to 57.7. Its edge over monoT5 is not statistically significant, so it could be down to chance.</p></div><div><div class="leg"><span class="g">No reranking</span><span class="k">Relevance rerankers</span><span>GainRank</span></div><div id="c1"></div><p class="note">Share of questions answered correctly</p></div></div>
 <div class="fig"><div><h3>Newness alone is worse than doing nothing</h3><p>They trained the same model on three targets. Chasing only what is new fills the list with pages that are fresh and useless. Multiplying the two scores means a page has to pass both tests.</p></div><div><div id="c2"></div><p class="note">Share answered correctly, by what the reranker was trained to predict</p></div></div>
 <div class="fig"><div><h3>A small agent with good ranking beat a big one without</h3><p>Qwen3.5-4B with GainRank scored 30.5%. Qwen3.5-27B with no reranking scored 22.4%. If you are paying for a larger model, check what it is being given to read first.</p></div><div><div class="leg"><span class="g">No reranking</span><span>GainRank</span></div><div id="c3"></div><p class="note">Share answered correctly, by agent model</p></div></div>
 </div></section>
 
 <section id="maths"><div class="in">
-<h2>The maths: one label, one score, two losses</h2>
-<div class="fig"><div><h3>The label comes from two probabilities</h3><p>The large judge answers each question with one token. Comparing its raw scores for "yes" and "no" gives a probability. With nothing read yet, coverage is zero and gain is plain relevance.</p></div><div class="eqs">
+<h2>The maths, with every symbol explained</h2>
+<p>No maths background is needed. Each step gives the idea in words, then the formula, then what each symbol means.</p>
+<div class="fig"><div><h3>The label comes from two probabilities</h3><p>The large judge answers each question with one word, yes or no. Behind each word is a raw score, and comparing the two gives a probability: a chance between 0 and 1. With nothing read yet, coverage is zero and gain is plain relevance.</p></div><div class="eqs">
 <div class="scroll"><math display="block"><mi>g</mi><mo>=</mo><msub><mi>p</mi><mtext>rel</mtext></msub><mo>(</mo><mn>1</mn><mo>−</mo><msub><mi>p</mi><mtext>cov</mtext></msub><mo>)</mo></math></div>
-<div class="scroll"><math display="block"><mi>p</mi><mo>=</mo><mfrac><msup><mi>e</mi><msub><mi>z</mi><mtext>yes</mtext></msub></msup><mrow><msup><mi>e</mi><msub><mi>z</mi><mtext>yes</mtext></msub></msup><mo>+</mo><msup><mi>e</mi><msub><mi>z</mi><mtext>no</mtext></msub></msup></mrow></mfrac></math></div></div></div>
-<div class="fig"><div><h3>The small model's score is a log-odds</h3><p>GainRank reads the search state <i>s</i> and one document <i>d</i>. The state holds the question, the agent's reasoning, the query and the visit history. Its score is the gap between its own "yes" and "no".</p></div><div class="eqs">
-<div class="scroll"><math display="block"><mi>f</mi><mo>(</mo><mi>s</mi><mo>,</mo><mi>d</mi><mo>)</mo><mo>=</mo><msub><mi>z</mi><mtext>yes</mtext></msub><mo>−</mo><msub><mi>z</mi><mtext>no</mtext></msub></math></div></div></div>
-<div class="fig"><div><h3>One loss fixes the values, the other fixes the order</h3><p>The value loss compares each score with its label, using binary cross-entropy (BCE). The order loss turns the labels from one search into a target share <i>t</i> for each page, then compares whole lists. They are added with equal weight.</p></div><div class="eqs">
+<p class="read"><b>In words:</b> gain is how useful the page is, times how much of it is still news.</p><dl class="sym"><dt>g</dt><dd>the gain: a score from 0 (pointless) to 1 (ideal)</dd><dt>p<sub> rel</sub></dt><dd>the chance that the page is relevant, meaning useful for the question</dd><dt>p<sub> cov</sub></dt><dd>the chance that it is already covered by what was read. So 1 − p<sub> cov</sub> is the chance it is still new</dd></dl>
+<div class="scroll"><math display="block"><mi>p</mi><mo>=</mo><mfrac><msup><mi>e</mi><msub><mi>z</mi><mtext>yes</mtext></msub></msup><mrow><msup><mi>e</mi><msub><mi>z</mi><mtext>yes</mtext></msub></msup><mo>+</mo><msup><mi>e</mi><msub><mi>z</mi><mtext>no</mtext></msub></msup></mrow></mfrac></math></div>
+<p class="read"><b>In words:</b> the chance of yes is its share of the total. Raw scores of 2 for yes and 0 for no give 88% yes. This step is called softmax.</p><dl class="sym"><dt>z<sub> yes</sub>, z<sub> no</sub></dt><dd>the raw scores for the two words. They can be any number, even negative</dd><dt>e</dt><dd>a fixed number, about 2.718. Raising it to a power turns any score into a positive amount</dd></dl></div></div>
+<div class="fig"><div><h3>The small model's score is a simple gap</h3><p>GainRank reads the search state <i>s</i> and one document <i>d</i>. The state holds the question, the agent's reasoning, the query and the visit history. Its score is the gap between its own "yes" and "no". Above zero means yes is more likely, below zero means no. The technical name is log-odds.</p></div><div class="eqs">
+<div class="scroll"><math display="block"><mi>f</mi><mo>(</mo><mi>s</mi><mo>,</mo><mi>d</mi><mo>)</mo><mo>=</mo><msub><mi>z</mi><mtext>yes</mtext></msub><mo>−</mo><msub><mi>z</mi><mtext>no</mtext></msub></math></div><p class="read"><b>In words:</b> how much more strongly does the model lean towards yes than no?</p><dl class="sym"><dt>f</dt><dd>the score used to rank pages. Higher is better</dd><dt>s</dt><dd>the search so far: the question, the reasoning, the query and the visit history</dd><dt>d</dt><dd>one document, the page being scored</dd></dl></div></div>
+<div class="fig"><div><h3>Training fixes the values and the order together</h3><p>A loss is a number for how wrong the model is, and training nudges the model to make it smaller. There are two here, added with equal weight. The value loss asks whether each score is close to its label. The order loss asks whether the pages from one search are in the right order.</p></div><div class="eqs">
 <div class="scroll"><math display="block"><mi>L</mi><mo>=</mo><msub><mi>L</mi><mtext>value</mtext></msub><mo>+</mo><msub><mi>L</mi><mtext>order</mtext></msub></math></div>
 <div class="scroll"><math display="block"><msub><mi>L</mi><mtext>value</mtext></msub><mo>=</mo><munder><mtext>mean</mtext><mi>d</mi></munder><mspace width=".2em"></mspace><mtext>BCE</mtext><mo>(</mo><mi>σ</mi><mo>(</mo><msub><mi>f</mi><mi>d</mi></msub><mo>)</mo><mo>,</mo><msub><mi>g</mi><mi>d</mi></msub><mo>)</mo></math></div>
 <div class="scroll"><math display="block"><msub><mi>L</mi><mtext>order</mtext></msub><mo>=</mo><mo>−</mo><munder><mo>∑</mo><mi>d</mi></munder><msub><mi>t</mi><mi>d</mi></msub><mspace width=".15em"></mspace><mi>log</mi><mspace width=".2em"></mspace><mtext>softmax</mtext><msub><mrow><mo>(</mo><mi>f</mi><mo>)</mo></mrow><mi>d</mi></msub></math></div>
-<div class="scroll"><math display="block"><msub><mi>t</mi><mi>d</mi></msub><mo>=</mo><mfrac><msup><mi>e</mi><mrow><msub><mi>g</mi><mi>d</mi></msub><mo>/</mo><mi>τ</mi></mrow></msup><mrow><munder><mo>∑</mo><mi>j</mi></munder><msup><mi>e</mi><mrow><msub><mi>g</mi><mi>j</mi></msub><mo>/</mo><mi>τ</mi></mrow></msup></mrow></mfrac><mo>,</mo><mspace width=".6em"></mspace><mi>τ</mi><mo>=</mo><mn>0.2</mn></math></div></div></div>
+<div class="scroll"><math display="block"><msub><mi>t</mi><mi>d</mi></msub><mo>=</mo><mfrac><msup><mi>e</mi><mrow><msub><mi>g</mi><mi>d</mi></msub><mo>/</mo><mi>τ</mi></mrow></msup><mrow><munder><mo>∑</mo><mi>j</mi></munder><msup><mi>e</mi><mrow><msub><mi>g</mi><mi>j</mi></msub><mo>/</mo><mi>τ</mi></mrow></msup></mrow></mfrac><mo>,</mo><mspace width=".6em"></mspace><mi>τ</mi><mo>=</mo><mn>0.2</mn></math></div><p class="read"><b>In words:</b> be right about each page, and put the best pages first.</p><dl class="sym"><dt>L</dt><dd>a loss. Lower means fewer mistakes</dd><dt>mean<sub> d</sub>, ∑<sub> d</sub></dt><dd>take the average over every page, or add up over every page</dd><dt>BCE</dt><dd>binary cross-entropy, a standard penalty for yes-or-no guesses. It is small for a good guess and large for a confident wrong one</dd><dt>σ</dt><dd>the sigmoid, which squeezes any score into the range 0 to 1 so it can be compared with the label</dd><dt>f<sub> d</sub>, g<sub> d</sub></dt><dd>the model's score and the true gain for page d</dd><dt>t<sub> d</sub></dt><dd>the target: the share of attention page d should get in its list</dd><dt>softmax</dt><dd>turns a list of scores into shares that add up to 1</dd><dt>log</dt><dd>the logarithm. Here it makes giving too small a share to a good page costly</dd><dt>τ</dt><dd>temperature: how sharply the target favours the best page</dd><dt>j</dt><dd>a counter that steps through every page when adding up</dd></dl></div></div>
 <div class="fig"><div><h3>Temperature decides how much the best page matters</h3><p>Gains sit between 0 and 1, so at τ = 1 even a clear winner gets only about half the weight here. At the paper's 0.2 it takes almost all of it, which gives the model a much sharper lesson about order.</p></div><div class="ctl"><label for="tau">Temperature τ <span id="tv"></span></label><input type="range" id="tau" min="5" max="100" step="5" value="20"><div id="c5"></div><p class="note">Target share for three pages in one search</p></div></div>
-<div class="fig"><div><h3>Why not use MMR?</h3><p>Maximal marginal relevance, the classic way to cut repetition, subtracts a penalty. A very relevant page can absorb that penalty and stay on top, even when you have read it. Multiplying pushes it to near zero.</p></div><div><table><thead><tr><th>Page</th><th>MMR, λ = 0.7</th><th>Gain</th></tr></thead><tbody><tr><td>Read already<br><span class="note">relevant 0.90, covered 0.95</span></td><td class="w">0.345</td><td>0.045</td></tr><tr><td>New, less relevant<br><span class="note">relevant 0.30, covered 0</span></td><td>0.210</td><td class="w">0.300</td></tr></tbody></table><p class="note">A worked example, using coverage as the similarity. Blue marks each method's pick.</p></div></div>
+<div class="fig"><div><h3>Why not use MMR?</h3><p>Maximal marginal relevance, the classic way to cut repetition, subtracts a penalty. A dial called λ (lambda) sets how much relevance counts against repetition. A very relevant page can absorb that penalty and stay on top, even when you have read it. Multiplying pushes it to near zero.</p></div><div><table><thead><tr><th>Page</th><th>MMR, λ = 0.7</th><th>Gain</th></tr></thead><tbody><tr><td>Read already<br><span class="note">relevant 0.90, covered 0.95</span></td><td class="w">0.345</td><td>0.045</td></tr><tr><td>New, less relevant<br><span class="note">relevant 0.30, covered 0</span></td><td>0.210</td><td class="w">0.300</td></tr></tbody></table><p class="note">A worked example, using coverage as the similarity. For the page already read, MMR gives 0.7 × 0.90 − 0.3 × 0.95 = 0.345, and gain gives 0.90 × (1 − 0.95) = 0.045. Coloured numbers mark each method's pick.</p></div></div>
 </div></section>
 
 <section id="demo"><div class="in">
@@ -128,13 +163,13 @@ for name, f in [("relevance", relevance), ("gain", gain)]:
 <h2>Build it: the settings, the costs and the code</h2>
 <dl class="set">
 <div><dt>Base model</dt><dd>Qwen3-Reranker-0.6B, with every weight trained</dd></div>
-<div><dt>Optimiser</dt><dd>AdamW, learning rate 1e-5, one epoch</dd></div>
+<div><dt>Optimiser</dt><dd>AdamW, the usual method for adjusting a model's weights. Steps of 0.00001 (the learning rate) and one pass over the data (one epoch)</dd></div>
 <div><dt>Batch</dt><dd>About 100 candidates, always whole lists, because the second loss compares pages within a search</dd></div>
 <div><dt>Input limit</dt><dd>8,192 tokens, with up to 512 for the candidate. The oldest history is dropped first</dd></div>
 <div><dt>History</dt><dd>Each page's title plus the note the agent wrote after reading it, not the full text</dd></div>
-<div><dt>Depth</dt><dd>Train on the top 50 from BM25, rerank the top 100, show 10</dd></div>
+<div><dt>Depth</dt><dd>Train on the top 50 from BM25, a classic keyword search. Rerank the top 100, show 10</dd></div>
 <div><dt>Pages already read</dt><dd>Left in the pool and marked for the judge, so the model learns to push them down</dd></div>
-<div><dt>Validation</dt><dd>nDCG@3 of 0.794 against gain labels, on a held-out 2% of questions</dd></div>
+<div><dt>Validation</dt><dd>nDCG@3 of 0.794, where 1 means the top three are in the ideal order. Measured against gain labels on 2% of questions kept aside</dd></div>
 </dl>
 <div class="three">
 <div><h3>Put the document last and cache the rest</h3><p>In the worst case, 100 candidates at 8,192 tokens is about 819,000 tokens a search. All but the last 512 are identical, so reusing that prefix cuts it to about 59,000, roughly 14 times less.</p></div>
@@ -220,6 +255,11 @@ def rerank(model, tok, prefix, docs, yes, no, top=10, doc_cap=512):
 <div class="judge"><h3>The two questions, reworded</h3><p>1. Does this document contain facts that help answer the main question? Yes or no.</p><p>2. Are all of those facts already in the documents read so far? Yes or no.</p><p class="note">Use the probability the model gives to "yes", not the word itself, so you get a smooth score.</p></div>
 </div></section>
 
+<section id="words"><div class="in">
+<h2>Every term in plain words</h2>
+<dl class="gloss"><div><dt>Agent</dt><dd>A language model that works in steps: it searches, reads, decides what to do next and repeats.</dd></div><div><dt>Retriever</dt><dd>The search engine that finds candidate pages for a query.</dd></div><div><dt>Reranker</dt><dd>A second, more careful model that reorders what the retriever found.</dd></div><div><dt>RAG</dt><dd>Retrieval-augmented generation: giving a language model documents to read before it answers.</dd></div><div><dt>Token</dt><dd>A piece of text, roughly three quarters of an English word. Running costs are usually counted in tokens.</dd></div><div><dt>Parameters, such as 0.6B</dt><dd>The adjustable numbers inside a model. 0.6B means 0.6 billion. More usually means slower and dearer.</dd></div><div><dt>Embedding model</dt><dd>A model that turns text into a list of numbers, so that similar meanings sit close together.</dd></div><div><dt>Fine-tuning</dt><dd>Further training of an existing model on a narrower job.</dd></div><div><dt>Probability</dt><dd>A chance between 0, never, and 1, certain. 0.88 is the same as 88%.</dd></div><div><dt>Softmax</dt><dd>A way to turn raw scores into shares that are all positive and add up to 1.</dd></div><div><dt>Loss</dt><dd>A number for how wrong a model is. Training is the search for a smaller loss.</dd></div><div><dt>Cross-entropy</dt><dd>A loss that punishes confident mistakes much more than hesitant ones.</dd></div><div><dt>Temperature</dt><dd>A dial on softmax. Low gives nearly everything to the best option, high spreads it out.</dd></div><div><dt>nDCG@3</dt><dd>A score from 0 to 1 for how good the first three results are, with the top place counting most.</dd></div><div><dt>Statistically significant</dt><dd>Unlikely to be down to luck alone. If a gap is not significant, treat the two as level.</dd></div></dl>
+</div></section>
+
 <section id="limits" class="zone"><div class="in">
 <h2>How far to trust it</h2>
 <div class="fig" style="padding-bottom:20px"><div><h3>With the strongest retrievers, a bigger relevance model still won</h3><p>monoT5 has five times the parameters. Paired with the two 4B retrievers built for agents, and given 100 turns, it finished slightly ahead. Cut to 20 turns, GainRank led with both.</p></div><div><div class="leg"><span class="k">monoT5, 3B</span><span>GainRank, 0.6B</span></div><div id="c4"></div><p class="note">Share answered correctly on BrowseComp-Plus, by retriever, up to 100 turns</p></div></div>
@@ -262,5 +302,6 @@ const g=()=>{const r=+$('rel').value,c=+$('cov').value,v=r*(100-c)/1e4;$('lr').t
 $('rel').oninput=$('cov').oninput=g;document.querySelectorAll('.pre button').forEach(b=>b.onclick=()=>{$('rel').value=b.dataset.r;$('cov').value=b.dataset.c;g()});g();
 const th=()=>{const v=$('tau').value/100,g=[['Useful and new',.72],['Partly useful',.1],['Not useful',.02]],e=g.map(x=>Math.exp(x[1]/v)),s=e.reduce((a,b)=>a+b);$('tv').textContent=v.toFixed(2);$('c5').innerHTML=g.map((x,k)=>row(x[0],'gain '+x[1].toFixed(2),`<div class="b"><i style="width:calc((100% - 4em)*${e[k]/s})"></i><b>${(e[k]/s*100).toFixed(0)}%</b></div>`)).join('')};$('tau').oninput=th;th();
 document.querySelectorAll('.cp').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText($(b.dataset.for).textContent);b.textContent='Copied'}catch{b.textContent='Select the code to copy it'}});
+document.querySelectorAll('.arch').forEach(a=>{const o=a.querySelector('output'),n=[...a.querySelectorAll('.node')],pick=x=>{n.forEach(y=>y.setAttribute('aria-pressed',y===x));o.textContent=x.dataset.i};n.forEach(x=>x.onclick=()=>pick(x));pick(n.find(x=>x.classList.contains('key'))||n[0])});
 }
 </script>
