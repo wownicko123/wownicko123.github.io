@@ -1,0 +1,13 @@
+/* The look of a paper page saved as one file, away from this site. */
+:root { color-scheme: light dark; } :root[data-theme=light] { color-scheme: light; } :root[data-theme=dark] { color-scheme: dark; }
+body { margin: 0; background: light-dark(#fff, #0a0d18); overflow-x: clip; } html { scroll-padding-top: 16px; }
+.paper {
+  --bg: light-dark(#fff, #0a0d18); --ink: light-dark(#0c1020, #eef1ff); --hi: #fff; --mute: light-dark(#4a5170, #a9b1d0);
+  --line: light-dark(#c9d3f5, #2a3458); --bline: light-dark(#9fb0ea, #4a5a92); --zone: light-dark(#eef2ff, #131a30); --code: light-dark(#eef2ff, #131a30);
+  --strip: light-dark(#1240e0, #1233a8); --ai: light-dark(#1240e0, #6d8bff); --old: light-dark(#eb6834, #d95926); --grey: light-dark(#7d86a8, #7c86ab);
+  --warm: #ffb08c; --press: #1240e0; --pressink: #fff; --round: 6px; --pad: 20px;
+  --text: Inter, system-ui, sans-serif; --display: "Space Grotesk", Inter, sans-serif;
+  --h1: 600 clamp(32px, 5.2vw, 50px)/1.1 var(--display); --h2: 600 clamp(25px, 3.4vw, 34px)/1.1 var(--display); --h3: 600 19px/1.3 var(--display);
+}
+.paper .zone { background: var(--zone); } .paper .navw { background: none; }
+.paper .hero { --bline: #ffffff99; --press: #fff; --pressink: #1240e0; }

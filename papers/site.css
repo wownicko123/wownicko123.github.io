@@ -1,0 +1,37 @@
+/* The look of a paper page on this site: the main stylesheet supplies the banner, background and footer.
+   It sits in a layer that is reset inside .paper, so its class names cannot clash with a paper's own. */
+@layer site, reset;
+@import url("/css/style.css") layer(site);
+@layer reset { .paper, .paper :where(*:not(svg, svg *, math, math *)) { all: revert; } }
+
+html { scroll-padding-top: 84px; }
+.paper {
+  --ink: #e4e8ff; --hi: #f1f3ff; --mute: #a3abcd; --line: rgba(160, 175, 255, .2); --bline: rgba(160, 175, 255, .42);
+  --zone: rgba(8, 11, 24, .74); --code: rgba(4, 5, 11, .72); --strip: transparent; --bg: #080b18;
+  --ai: #7d92ff; --old: #d95926; --grey: #7c86ab; --warm: #d9b25f; --press: #d9b25f; --pressink: #04050b;
+  --round: 2px; --pad: clamp(20px, 5vw, 64px);
+  --text: "Instrument Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --display: "Michroma", "Eurostile", "Trebuchet MS", sans-serif;
+  --h1: 400 clamp(1.5rem, 3.3vw, 2.45rem)/1.25 var(--display);
+  --h2: 400 clamp(1.15rem, 2.2vw, 1.6rem)/1.35 var(--display);
+  --h3: 600 1.125rem/1.35 var(--text);
+  position: relative; z-index: 2; display: block; padding-top: 92px;
+}
+/* reading comes first: the background shows at the sides and behind the top, not behind the text */
+.top { background: rgba(4, 5, 11, .88); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(160, 175, 255, .12); }
+.bg-wall { opacity: .34; }
+.paper section, .paper .navw { max-width: 1180px; margin-inline: auto; background: rgba(5, 7, 16, .88); border: 1px solid var(--line); border-block-width: 0 1px; }
+.paper .navw { border-top-width: 1px; }
+.paper section.zone { background: rgba(14, 19, 40, .9); }
+.paper section.end { background: none; border: 0; }
+.paper .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; font-size: 14px; }
+.paper .crumbs a { color: var(--ink); text-decoration-color: var(--warm); }
+.paper .tag { padding: 3px 10px; border: 1px solid var(--line); color: var(--warm); background: rgba(217, 178, 95, .08); font-size: 13px; }
+.paper .end { padding-block: 44px 80px; }
+.paper .end .box { display: grid; gap: 14px; padding: 26px; border: 1px solid rgba(217, 178, 95, .5); background: var(--zone); }
+.paper .cup { display: inline-flex; align-items: center; justify-self: start; min-height: 46px; padding: 0 20px; background: var(--warm); color: #04050b; font-weight: 600; text-decoration: none; border-radius: 2px; }
+.paper .cup:hover { background: #f0cb7c; }
+.paper .more { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px 32px; margin-top: 28px; }
+.paper .more a { text-decoration-color: var(--warm); }
+.paper .more span { display: block; font-size: 13px; color: var(--mute); }
+@media (max-width: 600px) { .paper { padding-top: 84px; } }

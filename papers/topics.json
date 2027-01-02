@@ -1,0 +1,12 @@
+[
+  {"id": "retrieval", "title": "RAG and retrieval", "text": "Embeddings, reranking, indexing and finding the right evidence."},
+  {"id": "agents", "title": "Agents and orchestration", "text": "Tool use, memory, planning and teams of agents."},
+  {"id": "fine-tuning", "title": "Fine-tuning and training", "text": "Adapting models, post-training and reinforcement learning."},
+  {"id": "evaluation", "title": "Evaluation", "text": "Measuring models, retrieval and agents properly."},
+  {"id": "optimisation", "title": "Optimisation and efficiency", "text": "Faster, smaller and cheaper: inference, quantisation and serving."},
+  {"id": "time-series", "title": "Time series", "text": "Forecasting models, including foundation models."},
+  {"id": "classification", "title": "Classification and tabular", "text": "New classifiers, calibration, imbalance and tabular foundation models."},
+  {"id": "generative", "title": "Diffusion and generative models", "text": "Diffusion, flow matching and other ways to generate."},
+  {"id": "architectures", "title": "Model architectures", "text": "New building blocks for neural networks."},
+  {"id": "data-science", "title": "Causal inference and data science", "text": "Cause and effect, uncertainty, experiments and synthetic data."}
+]

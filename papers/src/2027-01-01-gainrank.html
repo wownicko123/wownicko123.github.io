@@ -1,0 +1,266 @@
+<!--meta
+{
+ "title": "GainRank",
+ "headline": "Search agents do better when the reranker knows what they have already read",
+ "summary": "A 0.6B reranker that scores what a page would add, not just how well it matches, lifted a research agent from 41.7% to 58.8% on hard questions.",
+ "topic": "retrieval",
+ "arxiv": "2612.49492",
+ "status": "preprint, posted 30 December 2026",
+ "minutes": 9
+}
+-->
+<style>
+.paper {
+  #list { position: relative; height: 322px; margin-top: 12px; }
+  .d { position: absolute; left: 0; right: 0; height: 42px; transition: transform .6s, opacity .4s; }
+  .d div { display: flex; justify-content: space-between; gap: 10px; font-size: 15px; line-height: 1.5; }
+  .d div b { flex: none; font-size: 14px; color: var(--warm); }
+  .d i { display: block; height: 7px; margin-top: 4px; background: rgba(255, 255, 255, .17); border-radius: 0 4px 4px 0; }
+  .d i s { display: block; height: 100%; background: var(--hi); border-radius: 0 4px 4px 0; transition: width .6s; }
+  .d.seen { opacity: .75; }
+  .step { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+  .step button { width: 48px; padding: 0; font-size: 22px; }
+  .step output { flex: 1; text-align: center; font-weight: 600; }
+  .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; font-size: 15px; }
+  .facts span { padding: 7px 10px; border: 1.5px dashed var(--bline); border-radius: var(--round); transition: background .4s; }
+  .facts .y { background: var(--warm); border: 1.5px solid var(--warm); color: #0c1020; font-weight: 600; }
+  #map { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; position: relative; aspect-ratio: 1; }
+  #map i { border-radius: 2px; background: var(--ai); }
+  #pt { position: absolute; width: 24px; height: 24px; border-radius: 50%; background: var(--old); border: 3px solid var(--bg); transform: translate(-50%, -50%); transition: left .25s, top .25s; pointer-events: none; }
+}
+</style>
+<header class="hero"><div class="in">
+<div>
+<div class="meta">@@META@@</div>
+<h1>Search agents do better when the reranker knows what they have already read</h1>
+<p>A research agent searches, reads and searches again. Its reranker, the step that reorders results before the agent sees them, usually scores each page against the latest query alone. So it keeps offering pages that repeat what the agent knows. This paper trains a small reranker to score what a page would add. With one common retriever, accuracy rose from 41.7% to 58.8%, using about a fifth fewer prompt tokens.</p>
+</div>
+<div>
+<p class="q">What would it cost to leave this supplier early?</p>
+<div class="sw"><button id="m0" aria-pressed="true">Rank by relevance</button><button id="m1" aria-pressed="false">Rank by gain</button></div>
+<div id="list" role="list" aria-label="Ranked results"></div>
+<div class="step"><button id="dn" aria-label="One page fewer">−</button><output id="n" aria-live="polite"></output><button id="up" aria-label="One page more">+</button></div>
+<div class="facts" id="facts"></div>
+<p class="note">Switch the ranking and watch the facts. This is a toy example, not the paper's data.</p>
+</div>
+</div></header>
+
+<div class="navw"><nav class="in scroll nav" aria-label="Sections"><a href="#how">How it works</a><a href="#results">Results</a><a href="#maths">Maths</a><a href="#demo">Try it</a><a href="#build">Build it</a><a href="#work">At work</a><a href="#recipe">Recipe</a><a href="#limits">Limits</a></nav></div>
+
+<section id="how"><div class="in">
+<h2>A big model answers two yes/no questions, and a small one learns to copy it</h2>
+<p class="eq"><em>gain</em> = relevant × (1 − already covered)</p>
+<div class="three">
+<div><h3>Replay real searches</h3><p>They took 5,638 recorded agent runs that ended in a correct answer. That gives 49,355 searches, each with a record of what the agent had read by then.</p></div>
+<div><h3>Label each result twice</h3><p>Qwen3.5-27B judged about 2.45 million results. Does this help answer the main question? Is everything useful in it already in what was read? It never saw the correct answers.</p></div>
+<div><h3>Fine-tune a 0.6B reranker</h3><p>It reads the question, the agent's reasoning, the current query and short notes on each page visited, then scores the top 100 results. The retriever, index and agent stay as they are.</p></div>
+</div>
+</div></section>
+
+<section id="results" class="zone"><div class="in">
+<h2>Three results worth remembering</h2>
+<div class="fig"><div><h3>A 0.6B reranker came out ahead of one five times its size</h3><p>This is BrowseComp-Plus, 830 hard research questions over about 100,000 web pages, with a small general-purpose embedding model as retriever. GainRank also cut the average run from 68.9 steps to 57.7. Its edge over monoT5 is not statistically significant.</p></div><div><div class="leg"><span class="g">No reranking</span><span class="k">Relevance rerankers</span><span>GainRank</span></div><div id="c1"></div><p class="note">Share of questions answered correctly</p></div></div>
+<div class="fig"><div><h3>Newness alone is worse than doing nothing</h3><p>They trained the same model on three targets. Chasing only what is new fills the list with pages that are fresh and useless. Multiplying the two scores means a page has to pass both tests.</p></div><div><div id="c2"></div><p class="note">Share answered correctly, by what the reranker was trained to predict</p></div></div>
+<div class="fig"><div><h3>A small agent with good ranking beat a big one without</h3><p>Qwen3.5-4B with GainRank scored 30.5%. Qwen3.5-27B with no reranking scored 22.4%. If you are paying for a larger model, check what it is being given to read first.</p></div><div><div class="leg"><span class="g">No reranking</span><span>GainRank</span></div><div id="c3"></div><p class="note">Share answered correctly, by agent model</p></div></div>
+</div></section>
+
+<section id="maths"><div class="in">
+<h2>The maths: one label, one score, two losses</h2>
+<div class="fig"><div><h3>The label comes from two probabilities</h3><p>The large judge answers each question with one token. Comparing its raw scores for "yes" and "no" gives a probability. With nothing read yet, coverage is zero and gain is plain relevance.</p></div><div class="eqs">
+<div class="scroll"><math display="block"><mi>g</mi><mo>=</mo><msub><mi>p</mi><mtext>rel</mtext></msub><mo>(</mo><mn>1</mn><mo>−</mo><msub><mi>p</mi><mtext>cov</mtext></msub><mo>)</mo></math></div>
+<div class="scroll"><math display="block"><mi>p</mi><mo>=</mo><mfrac><msup><mi>e</mi><msub><mi>z</mi><mtext>yes</mtext></msub></msup><mrow><msup><mi>e</mi><msub><mi>z</mi><mtext>yes</mtext></msub></msup><mo>+</mo><msup><mi>e</mi><msub><mi>z</mi><mtext>no</mtext></msub></msup></mrow></mfrac></math></div></div></div>
+<div class="fig"><div><h3>The small model's score is a log-odds</h3><p>GainRank reads the search state <i>s</i> and one document <i>d</i>. The state holds the question, the agent's reasoning, the query and the visit history. Its score is the gap between its own "yes" and "no".</p></div><div class="eqs">
+<div class="scroll"><math display="block"><mi>f</mi><mo>(</mo><mi>s</mi><mo>,</mo><mi>d</mi><mo>)</mo><mo>=</mo><msub><mi>z</mi><mtext>yes</mtext></msub><mo>−</mo><msub><mi>z</mi><mtext>no</mtext></msub></math></div></div></div>
+<div class="fig"><div><h3>One loss fixes the values, the other fixes the order</h3><p>The value loss compares each score with its label, using binary cross-entropy (BCE). The order loss turns the labels from one search into a target share <i>t</i> for each page, then compares whole lists. They are added with equal weight.</p></div><div class="eqs">
+<div class="scroll"><math display="block"><mi>L</mi><mo>=</mo><msub><mi>L</mi><mtext>value</mtext></msub><mo>+</mo><msub><mi>L</mi><mtext>order</mtext></msub></math></div>
+<div class="scroll"><math display="block"><msub><mi>L</mi><mtext>value</mtext></msub><mo>=</mo><munder><mtext>mean</mtext><mi>d</mi></munder><mspace width=".2em"></mspace><mtext>BCE</mtext><mo>(</mo><mi>σ</mi><mo>(</mo><msub><mi>f</mi><mi>d</mi></msub><mo>)</mo><mo>,</mo><msub><mi>g</mi><mi>d</mi></msub><mo>)</mo></math></div>
+<div class="scroll"><math display="block"><msub><mi>L</mi><mtext>order</mtext></msub><mo>=</mo><mo>−</mo><munder><mo>∑</mo><mi>d</mi></munder><msub><mi>t</mi><mi>d</mi></msub><mspace width=".15em"></mspace><mi>log</mi><mspace width=".2em"></mspace><mtext>softmax</mtext><msub><mrow><mo>(</mo><mi>f</mi><mo>)</mo></mrow><mi>d</mi></msub></math></div>
+<div class="scroll"><math display="block"><msub><mi>t</mi><mi>d</mi></msub><mo>=</mo><mfrac><msup><mi>e</mi><mrow><msub><mi>g</mi><mi>d</mi></msub><mo>/</mo><mi>τ</mi></mrow></msup><mrow><munder><mo>∑</mo><mi>j</mi></munder><msup><mi>e</mi><mrow><msub><mi>g</mi><mi>j</mi></msub><mo>/</mo><mi>τ</mi></mrow></msup></mrow></mfrac><mo>,</mo><mspace width=".6em"></mspace><mi>τ</mi><mo>=</mo><mn>0.2</mn></math></div></div></div>
+<div class="fig"><div><h3>Temperature decides how much the best page matters</h3><p>Gains sit between 0 and 1, so at τ = 1 even a clear winner gets only about half the weight here. At the paper's 0.2 it takes almost all of it, which gives the model a much sharper lesson about order.</p></div><div class="ctl"><label for="tau">Temperature τ <span id="tv"></span></label><input type="range" id="tau" min="5" max="100" step="5" value="20"><div id="c5"></div><p class="note">Target share for three pages in one search</p></div></div>
+<div class="fig"><div><h3>Why not use MMR?</h3><p>Maximal marginal relevance, the classic way to cut repetition, subtracts a penalty. A very relevant page can absorb that penalty and stay on top, even when you have read it. Multiplying pushes it to near zero.</p></div><div><table><thead><tr><th>Page</th><th>MMR, λ = 0.7</th><th>Gain</th></tr></thead><tbody><tr><td>Read already<br><span class="note">relevant 0.90, covered 0.95</span></td><td class="w">0.345</td><td>0.045</td></tr><tr><td>New, less relevant<br><span class="note">relevant 0.30, covered 0</span></td><td>0.210</td><td class="w">0.300</td></tr></tbody></table><p class="note">A worked example, using coverage as the similarity. Blue marks each method's pick.</p></div></div>
+</div></section>
+
+<section id="demo"><div class="in">
+<h2>Why multiply? Move the dot and see</h2>
+<div class="ex">
+<div><div id="map" role="img" aria-label="Map of gain. It is highest when a page is relevant and not yet covered."></div><div class="ax"><span>New to the agent</span><span>Already covered</span></div><p class="note" style="margin-top:6px">Higher up is more relevant. Stronger blue is more gain.</p></div>
+<div class="ctl">
+<label for="rel">Relevant <span id="lr"></span></label><input type="range" id="rel" min="0" max="100" value="90">
+<label for="cov">Already covered <span id="lc"></span></label><input type="range" id="cov" min="0" max="100" value="95">
+<div class="big" id="gv"></div><p id="gs" aria-live="polite" style="font-weight:600"></p>
+<div class="pre"><button data-r="90" data-c="95">A page read earlier</button><button data-r="80" data-c="5">A missing clause</button><button data-r="5" data-c="0">An unrelated page</button></div>
+</div></div>
+<p style="margin-top:26px">The trained model behaves this way. When a top-ten list held both read and unread pages containing the answer, the relevance rerankers put the read one first in 56% to 63% of pairs. GainRank did so in 5.7%.</p>
+<details><summary>Run it yourself in Python</summary><button class="cp" data-for="code">Copy code</button>
+<pre id="code"># What would it cost to leave this supplier early? It takes four facts.
+docs = {                       # the fact it holds, and its relevance score
+    "Master contract, exit fees": ("exit fee",      0.95),
+    "Contract v2, exit fees":     ("exit fee",      0.93),
+    "Email thread on exit fees":  ("exit fee",      0.90),
+    "Notice period clause":       ("notice period", 0.82),
+    "Data export price list":     ("export cost",   0.70),
+    "Renewal calendar":           ("renewal date",  0.61),
+    "Office parking policy":      (None,            0.06),
+}
+
+def p_covered(doc, known):     # swap in an LLM yes/no judge here
+    return 1.0 if docs[doc][0] in known else 0.0
+
+def run(score, reads=4):
+    read, known = [], set()
+    for _ in range(reads):     # the agent opens the best unread result
+        unread = [d for d in docs if d not in read]
+        best = max(unread, key=lambda d: score(d, known))
+        read.append(best)
+        known.add(docs[best][0])
+    return known - {None}
+
+relevance = lambda d, known: docs[d][1]
+gain = lambda d, known: docs[d][1] * (1 - p_covered(d, known))
+
+for name, f in [("relevance", relevance), ("gain", gain)]:
+    known = run(f)
+    print(f"{name:10}{len(known)} of 4 facts: {sorted(known)}")</pre>
+<p class="note">Output: relevance found 2 of 4 facts, gain found all 4. The scores are made up to show the mechanism.</p></details>
+</div></section>
+
+<section id="build"><div class="in">
+<h2>Build it: the settings, the costs and the code</h2>
+<dl class="set">
+<div><dt>Base model</dt><dd>Qwen3-Reranker-0.6B, with every weight trained</dd></div>
+<div><dt>Optimiser</dt><dd>AdamW, learning rate 1e-5, one epoch</dd></div>
+<div><dt>Batch</dt><dd>About 100 candidates, always whole lists, because the second loss compares pages within a search</dd></div>
+<div><dt>Input limit</dt><dd>8,192 tokens, with up to 512 for the candidate. The oldest history is dropped first</dd></div>
+<div><dt>History</dt><dd>Each page's title plus the note the agent wrote after reading it, not the full text</dd></div>
+<div><dt>Depth</dt><dd>Train on the top 50 from BM25, rerank the top 100, show 10</dd></div>
+<div><dt>Pages already read</dt><dd>Left in the pool and marked for the judge, so the model learns to push them down</dd></div>
+<div><dt>Validation</dt><dd>nDCG@3 of 0.794 against gain labels, on a held-out 2% of questions</dd></div>
+</dl>
+<div class="three">
+<div><h3>Put the document last and cache the rest</h3><p>In the worst case, 100 candidates at 8,192 tokens is about 819,000 tokens a search. All but the last 512 are identical, so reusing that prefix cuts it to about 59,000, roughly 14 times less.</p></div>
+<div><h3>Trim the history once per search</h3><p>If you trim separately for each candidate, longer documents lose more history. Scores stop being comparable and the cache stops working. Reserve 512 tokens, then trim.</p></div>
+<div><h3>Skip questions you can answer for free</h3><p>Two questions on 2.45 million results is up to 4.9 million judge calls. When nothing has been read, coverage is zero, so only ask about relevance.</p></div>
+</div>
+<p class="note" style="margin-top:20px">The settings are the paper's. The three tips and their arithmetic are extra suggestions, not from the paper.</p>
+<details><summary>The label and the loss, in PyTorch</summary><button class="cp" data-for="k1">Copy code</button>
+<pre id="k1">import torch
+import torch.nn.functional as F
+
+def gain_label(rel_logits, cov_logits):
+    """Each row holds the judge's [yes, no] logits."""
+    p_rel = rel_logits.softmax(-1)[..., 0]
+    p_cov = cov_logits.softmax(-1)[..., 0]
+    return p_rel * (1 - p_cov)
+
+def gain_loss(scores, gains, tau=0.2):
+    """One search step: scores and gains have shape [candidates]."""
+    point = F.binary_cross_entropy_with_logits(scores, gains)
+    target = (gains / tau).softmax(-1)
+    listwise = -(target * scores.log_softmax(-1)).sum()
+    return point + listwise
+
+# Judge logits for three candidates: useful and new, read already, off topic
+rel = torch.tensor([[2.0, 0.0], [3.0, 0.0], [-3.0, 0.0]])
+cov = torch.tensor([[-3.0, 0.0], [4.0, 0.0], [-5.0, 0.0]])
+gains = gain_label(rel, cov)
+print("gains ", [round(g, 3) for g in gains.tolist()])
+
+scores = torch.zeros(3, requires_grad=True)      # stands in for the model
+opt = torch.optim.AdamW([scores], lr=0.05, weight_decay=0)
+for step in range(401):
+    loss = gain_loss(scores, gains)
+    if step % 200 == 0:
+        print(f"step {step:3}  loss {loss.item():.3f}")
+    opt.zero_grad(); loss.backward(); opt.step()
+print("scores", [round(s, 2) for s in scores.tolist()])</pre>
+<p class="note">Output: gains 0.839, 0.017 and 0.047. Loss fell from 1.792 to 0.419. Final scores were 1.44, −3.21 and −2.76, so the useful new page comes first and the page already read comes last.</p></details>
+<details style="margin-top:0"><summary>Reranking inside an agent loop</summary><button class="cp" data-for="k2">Copy code</button>
+<pre id="k2">import torch
+
+def build_prefix(tok, question, reasoning, query, history,
+                 cap=8192, doc_cap=512):
+    """history: [(title, note)], oldest first. Same prefix for every doc."""
+    notes = [f"- {title}: {note}\n" for title, note in history]
+    def text():
+        return (f"Question: {question}\nReasoning: {reasoning}\n"
+                f"Query: {query}\nAlready read:\n" + "".join(notes))
+    while notes and len(tok.encode(text())) &gt; cap - doc_cap:
+        notes.pop(0)                              # drop the oldest note
+    return text()
+
+@torch.inference_mode()
+def rerank(model, tok, prefix, docs, yes, no, top=10, doc_cap=512):
+    clip = lambda d: tok.decode(tok.encode(d)[:doc_cap])
+    texts = [prefix + "Document: " + clip(d) for d in docs]
+    batch = tok(texts, return_tensors="pt", padding=True)  # left-padded
+    last = model(**batch).logits[:, -1]           # final position only
+    scores = last[:, yes] - last[:, no]
+    best = scores.topk(min(top, len(docs))).indices.tolist()
+    return [(docs[i], scores[i].item()) for i in best]</pre>
+<p class="note">This was tested with a tiny random Qwen3 model: trimming, padding and ranking all work, and a page scores the same alone or in a batch. It has not been run with real weights. Use the prompt template from your reranker's model card, and turn on prefix caching in your serving engine, since this version recomputes the prefix.</p></details>
+</div></section>
+
+<section id="work" class="zone"><div class="in">
+<h2>Where you would meet this at work</h2>
+<p style="margin-top:12px">These examples are illustrations built on the paper's findings, not cases from it.</p>
+<div class="case"><div><h3>Questions over contracts and policies</h3><p>Most document stores hold drafts, final versions and emails quoting both.</p></div><div><span>What goes wrong</span><p>Five versions of one clause fill the results. The notice period sits at rank 14 and never reaches the agent.</p></div><div><span>What to try</span><p>Pass the reranker a one-line note on each document already opened, and let it mark down repeats.</p></div></div>
+<div class="case"><div><h3>Agents that investigate incidents</h3><p>An on-call agent searches runbooks, tickets and recent changes.</p></div><div><span>What goes wrong</span><p>Every query mentions the failing service, so the same runbook tops every list and the agent goes round in circles.</p></div><div><span>What to try</span><p>Rank against the investigation so far, not the last query. Fewer loops also means a smaller bill and a faster answer.</p></div></div>
+<div class="case"><div><h3>Market and competitor research</h3><p>One press release becomes forty news stories with different headlines.</p></div><div><span>What goes wrong</span><p>The agent reads six of them and reports "widely confirmed", when there was one source.</p></div><div><span>What to try</span><p>Coverage catches rewrites that exact de-duplication misses, because it compares facts and not wording.</p></div></div>
+</div></section>
+
+<section id="recipe"><div class="in">
+<h2>Start with your logs, and fine-tune last</h2>
+<ol>
+<li><b>Measure the waste.</b> From agent logs, count how many top-ten slots go to pages already read or near copies of them. If it is low, stop here. <span class="note">Suggestion, not tested in the paper.</span></li>
+<li><b>Give your current reranker more context.</b> Add the main question, the agent's reasoning and the visit notes to its input. With no training, this took the same base model from 49.6% to 53.5%. <span class="note">Tested in the paper.</span></li>
+<li><b>Pilot with a large model as judge.</b> Ask the two questions below and multiply. On 100 questions the best judge cut steps from 17.9 to 14.6, but took about 170,000 calls. <span class="note">Tested, and too slow for live use.</span></li>
+<li><b>Fine-tune a small reranker on your own runs.</b> Do this only if the pilot pays off, using the pilot's labels. <span class="note">Tested on public data, not on company documents.</span></li>
+<li><b>Judge it on cost per correct answer.</b> Use the turn limit you will really run with, because the benefit is largest when turns are short. <span class="note">Suggestion, not tested in the paper.</span></li>
+</ol>
+<div class="judge"><h3>The two questions, reworded</h3><p>1. Does this document contain facts that help answer the main question? Yes or no.</p><p>2. Are all of those facts already in the documents read so far? Yes or no.</p><p class="note">Use the probability the model gives to "yes", not the word itself, so you get a smooth score.</p></div>
+</div></section>
+
+<section id="limits" class="zone"><div class="in">
+<h2>How far to trust it</h2>
+<div class="fig" style="padding-bottom:20px"><div><h3>With the strongest retrievers, a bigger relevance model still won</h3><p>monoT5 has five times the parameters. Paired with the two 4B retrievers built for agents, and given 100 turns, it finished slightly ahead. Cut to 20 turns, GainRank led with both.</p></div><div><div class="leg"><span class="k">monoT5, 3B</span><span>GainRank, 0.6B</span></div><div id="c4"></div><p class="note">Share answered correctly on BrowseComp-Plus, by retriever, up to 100 turns</p></div></div>
+<ul style="padding-left:1.2em;margin:14px 0 0;max-width:70ch"><li>It is a preprint under review. The code and model are promised, not yet released.</li><li>Answers were graded by language models, and every run used a single random seed.</li><li>The paper gives no figures for the reranker's own speed or cost. Scoring 100 results per search is not free.</li><li>It scores pages one at a time, so two copies can still appear in the same list.</li><li>Finding a page is not the same as opening it. With the two strongest retrievers, agents opened only about half of the pages that held the answer, whichever reranker was used.</li></ul>
+<h3 style="padding-top:34px">Read the original</h3>
+<p style="margin-top:12px">Haodong Chen, Shuai Wang, Shengyao Zhuang, Guido Zuccon and Teerapong Leelanupab, University of Queensland and Keenable.ai. <a href="https://arxiv.org/abs/2612.49492">GainRank: Marginal-Gain Reranking for Deep-Research Agents</a>, arXiv 2612.49492.</p>
+<p class="note" style="margin-top:12px">Figures on this page come from the paper's Tables 1 to 5, Figures 2 and 3, equations 1 to 5, and sections 3 to 6.</p>
+</div></section>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const D=[['Master contract, exit fees','Exit fee',.95],['Contract v2, exit fees','Exit fee',.93],['Email thread on exit fees','Exit fee',.9],['Notice period clause','Notice period',.82],['Data export price list','Export cost',.7],['Renewal calendar','Renewal date',.61],['Office parking policy','',.06]];
+const F=['Exit fee','Notice period','Export cost','Renewal date'];
+let mode=0,reads=3;
+$('list').innerHTML=D.map(d=>`<div class="d" role="listitem"><div><span>${d[0]}</span><b></b></div><i><s></s></i></div>`).join('');
+const rows=[...$('list').children];
+const draw=()=>{
+ const read=[],known=new Set(),sc=i=>mode&&known.has(D[i][1])?0:D[i][2],rank=()=>D.map((_,i)=>i).sort((a,b)=>sc(b)-sc(a)||a-b);
+ for(let k=0;k<reads;k++){const i=rank().find(i=>!read.includes(i));read.push(i);known.add(D[i][1])}
+ rank().forEach((i,p)=>{const e=rows[i],r=read.includes(i);e.style.transform=`translateY(${p*46}px)`;e.classList.toggle('seen',r);e.querySelector('b').textContent=r?'read':'';e.querySelector('s').style.width=sc(i)*100+'%'});
+ const got=F.filter(f=>known.has(f)).length;
+ $('facts').innerHTML=F.map(f=>`<span class="${known.has(f)?'y':''}">${f}</span>`).join('');
+ $('n').textContent=`${reads} page${reads===1?'':'s'} read, ${got} of 4 facts`;
+ $('m0').setAttribute('aria-pressed',!mode);$('m1').setAttribute('aria-pressed',!!mode);
+};
+$('m0').onclick=()=>{mode=0;draw()};$('m1').onclick=()=>{mode=1;draw()};
+$('up').onclick=()=>{reads=Math.min(4,reads+1);draw()};$('dn').onclick=()=>{reads=Math.max(0,reads-1);draw()};
+draw();
+
+const bar=(v,k)=>`<div class="b ${k}"><i style="width:calc((100% - 4em)*${v/70})"></i><b>${v.toFixed(1)}%</b></div>`;
+const row=(l,n,b)=>`<div class="r"><span><b>${l}</b>${n?`<br><span class="note">${n}</span>`:''}</span><div>${b}</div></div>`;
+$('c1').innerHTML=[['No reranking','',41.7,'g'],['Qwen3-Reranker','0.6B, GainRank\'s starting point',49.6,'k'],['BGE','bge-reranker-v2-m3',52.5,'k'],['monoT5','3B',56.3,'k'],['GainRank','0.6B',58.8,'']].map(([l,n,v,k])=>row(l,n,bar(v,k))).join('');
+$('c2').innerHTML=[['Only new','',33.3,'k'],['No reranking','for reference',41.7,'g'],['Only relevant','',53.9,'k'],['Relevant and new','the gain score',58.8,'']].map(([l,n,v,k])=>row(l,n,bar(v,k))).join('');
+$('c3').innerHTML=[['Qwen3.5-4B',16,30.5],['Qwen3.5-9B',25.4,42.8],['Qwen3.5-27B',22.4,38.4]].map(([l,a,b])=>row(l,'',bar(a,'g')+bar(b,''))).join('');
+$('c4').innerHTML=[['Qwen3-Embedding-0.6B','general purpose',56.3,58.8],['ITER-0.6B','built for agents',61.7,61.8],['AgentIR-4B','built for agents',63.1,61.9],['ITER-4B','built for agents',64.3,62.7]].map(([l,n,a,b])=>row(l,n,bar(a,'k')+bar(b,''))).join('');
+
+$('map').innerHTML=Array.from({length:100},(_,i)=>{const r=.95-Math.floor(i/10)/10,c=.05+(i%10)/10;return`<i style="opacity:${(.07+.93*r*(1-c)).toFixed(2)}"></i>`}).join('')+'<div id="pt"></div>';
+const g=()=>{const r=+$('rel').value,c=+$('cov').value,v=r*(100-c)/1e4;$('lr').textContent=r+'%';$('lc').textContent=c+'%';$('pt').style.left=c+'%';$('pt').style.top=100-r+'%';$('gv').textContent='Gain '+v.toFixed(2);$('gs').textContent=v>.5?'Show this one. It is useful and it is news.':r>50&&c>50?'Good page, wrong moment. The agent knows this already.':r<=50&&c<=50&&r<30?'New, but it does not help with the question.':'Not a priority. It falls short on at least one test.'};
+$('rel').oninput=$('cov').oninput=g;document.querySelectorAll('.pre button').forEach(b=>b.onclick=()=>{$('rel').value=b.dataset.r;$('cov').value=b.dataset.c;g()});g();
+const th=()=>{const v=$('tau').value/100,g=[['Useful and new',.72],['Partly useful',.1],['Not useful',.02]],e=g.map(x=>Math.exp(x[1]/v)),s=e.reduce((a,b)=>a+b);$('tv').textContent=v.toFixed(2);$('c5').innerHTML=g.map((x,k)=>row(x[0],'gain '+x[1].toFixed(2),`<div class="b"><i style="width:calc((100% - 4em)*${e[k]/s})"></i><b>${(e[k]/s*100).toFixed(0)}%</b></div>`)).join('')};$('tau').oninput=th;th();
+document.querySelectorAll('.cp').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText($(b.dataset.for).textContent);b.textContent='Copied'}catch{b.textContent='Select the code to copy it'}});
+}
+</script>

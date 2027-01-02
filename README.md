@@ -15,6 +15,13 @@ on public data, a historical backtest, or a teaching sketch on synthetic data. S
 limits are given beside each one. The Markets pages are research on historical data and are not
 investment advice.
 
+## Papers
+
+`papers/` holds a daily explainer of one AI or data science paper, grouped by topic. They are AI-guided: an
+AI assistant chooses each paper, reads it in full and writes the explainer. To add one, put a file in
+`papers/src/`, named with its date, then run `python3 papers/build.py`. That writes the page and the list on
+the Papers section, and copies the banner and background from `index.html`.
+
 ## Credits
 
 - Road footage: JAAD 2.0, video_0084, by Amir Rasouli, Iuliia Kotseruba and John K. Tsotsos, York
