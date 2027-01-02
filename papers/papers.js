@@ -55,6 +55,23 @@ window.PAPERS = {
  ],
  "papers": [
   {
+   "slug": "2027-01-02-cachesplice",
+   "date": "2027-01-02",
+   "title": "CacheSplice",
+   "paper_title": "CacheSplice: An Efficient Self-Speculative System for Long-Context Large Language Model Inference",
+   "authors": [
+    "Cunyang Wei",
+    "Prajwal Singhania",
+    "Abhinav Bhatele",
+    "Yafan Huang"
+   ],
+   "headline": "AI can serve more long documents per GPU by drafting from rough notes, then checking",
+   "summary": "Keeping only a rough version of a model's working memory on the GPU let five 128K-token requests run where one fitted before, for 3.3 times the total output with accuracy held.",
+   "topic": "optimisation",
+   "arxiv": "2612.45583",
+   "minutes": 10
+  },
+  {
    "slug": "2027-01-01-gainrank",
    "date": "2027-01-01",
    "title": "GainRank",

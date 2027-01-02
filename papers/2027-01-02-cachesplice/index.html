@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CacheSplice: AI can serve more long documents per GPU by drafting from rough notes, then checking | Nick Gardner</title>
+<meta name="description" content="Keeping only a rough version of a model&#x27;s working memory on the GPU let five 128K-token requests run where one fitted before, for 3.3 times the total output with accuracy held.">
+<meta name="theme-color" content="#04050b">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://wownicko123.github.io/papers/2027-01-02-cachesplice/">
+<meta property="og:url" content="https://wownicko123.github.io/papers/2027-01-02-cachesplice/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="AI can serve more long documents per GPU by drafting from rough notes, then checking">
+<meta property="og:description" content="Keeping only a rough version of a model&#x27;s working memory on the GPU let five 128K-token requests run where one fitted before, for 3.3 times the total output with accuracy held.">
+<meta property="og:image" content="https://wownicko123.github.io/assets/night-drive.jpg">
+<meta property="article:published_time" content="2027-01-02">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="/assets/fonts/michroma-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/papers/site.css?v=2846593a">
+<link rel="stylesheet" href="/papers/components.css?v=2846593a">
+</head>
+<body>
+
+<div class="bg" aria-hidden="true">
+  <video class="bg-video" id="bgVideo" muted loop playsinline preload="metadata" poster="/assets/night-drive.jpg">
+    <source src="/assets/night-drive.mp4" type="video/mp4">
+  </video>
+  <div class="bg-scrim"></div>
+  <canvas class="bg-wall" id="wall"></canvas>
+  <canvas class="bg-net" id="net"></canvas>
+  <div class="bg-grain"></div>
+</div>
+
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <a class="brand" href="/#home" aria-label="Nick Gardner, home">
+    <svg class="brand-mark" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true">
+      <path d="M5 21 L11 8 L19 18 L23 6" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+      <circle cx="5" cy="21" r="2.2"/><circle cx="11" cy="8" r="2.2"/><circle cx="19" cy="18" r="2.2"/><circle cx="23" cy="6" r="2.2"/>
+    </svg>
+    <span class="brand-name">Nick Gardner</span>
+  </a>
+  <nav class="nav" aria-label="Main">
+    <a href="/#about" data-route="about">About</a>
+    <a href="/#career" data-route="career">Career</a>
+    <a href="/#projects" data-route="projects">Projects</a>
+    <a href="/#markets" data-route="markets">Markets</a>
+      <a href="/#macro" data-route="macro">Macro</a>
+    <a href="/#ops" data-route="ops">Operations</a>
+    <a href="/#leadership" data-route="leadership">Leadership</a>
+    <a href="/#contact" data-route="contact">Contact</a>
+    <a href="/#papers" data-route="papers" aria-current="page">Frontier research</a>
+  </nav>
+  <button class="sound" id="soundBtn" type="button" aria-pressed="false" title="Play background music">
+    <span class="sound-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    <span class="sound-label" id="soundLabel">Sound off</span>
+  </button>
+  <a class="coffee" href="https://buymeacoffee.com/nickgardnei" target="_blank" rel="noopener noreferrer" title="Buy me a coffee">
+    <svg class="coffee-cup" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+      <path d="M8 2.5c-1 1.1 1 1.9 0 3M12 2.5c-1 1.1 1 1.9 0 3"/>
+      <path d="M4 8.5h12v6a4.5 4.5 0 0 1-4.5 4.5h-3A4.5 4.5 0 0 1 4 14.5z"/>
+      <path d="M16 10h1.25a2.75 2.75 0 0 1 0 5.5H15.9"/>
+      <path d="M3.5 21.5h13"/>
+    </svg>
+    <span class="coffee-label">Buy me a coffee</span>
+  </a>
+</header>
+
+<main class="paper" id="main" tabindex="-1">
+<div class="in crumbs"><a href="/#papers">Frontier research</a><a class="tag" href="/#papers-optimisation">Optimisation and efficiency</a><a class="tag" href="#ai-guided">AI-guided</a></div>
+<style>
+.paper {
+  #said { min-height: 8.6em; margin-top: 16px; line-height: 2.1; font-size: 16px; max-width: none; }
+  .wd { display: inline-block; padding: 0 7px; margin: 0 1px 5px 0; line-height: 1.75; border: 1.5px solid transparent; border-radius: var(--round); background: rgba(255, 255, 255, .1); }
+  .wd.new { border-color: var(--hi); }
+  .wd.fix { background: var(--warm); color: #0c1020; font-weight: 600; }
+  .wd.bad { border: 1.5px dashed var(--warm); color: var(--warm); font-weight: 600; }
+  .wd.gone { opacity: .72; text-decoration: line-through; background: none; border: 1.5px dashed var(--bline); }
+  #last { min-height: 6.6em; margin-top: 12px; max-width: none; }
+  .step { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+  .step button { width: 48px; padding: 0; font-size: 22px; }
+  .step output { flex: 1; text-align: center; font-weight: 600; }
+  .race { display: grid; gap: 8px; margin-top: 14px; font-size: 15px; }
+  .race div { display: grid; grid-template-columns: 8.2em 1fr; align-items: center; gap: 10px; }
+  .race i { display: flex; align-items: center; gap: 8px; font-style: normal; font-weight: 600; }
+  .race i::before { content: ""; width: calc((100% - 2.2em) * var(--w)); height: 14px; background: var(--hi); border-radius: 0 4px 4px 0; }
+  .race .us i::before { background: var(--warm); }
+  #bits { display: grid; grid-template-columns: repeat(24, 1fr); gap: 2px; }
+  #bits i { aspect-ratio: 1; border-radius: 2px; }
+  #bits .on { background: var(--ai); } #bits .got { background: var(--old); }
+  #bits .off { border: 1px dashed var(--mute); opacity: .55; }
+  #bits .z { opacity: .38; }
+  .cols { display: flex; align-items: flex-end; gap: 2px; height: 84px; margin-bottom: 6px; }
+  .cols i { flex: 1; min-height: 3px; background: var(--grey); border-radius: 2px 2px 0 0; }
+  .cols .hit { background: var(--old); }
+  .leg .o::before { background: none; border: 1px dashed var(--mute); }
+  .ctl .sw { margin-top: 12px; }
+  .r .b b { white-space: nowrap; }
+  .grp { display: grid; grid-template-columns: 2.8em 1fr; align-items: center; font-size: 14px; }
+}
+</style>
+<header class="hero"><div class="in">
+<div>
+<div class="meta">Saturday 2 January 2027 · 10 minute read · preprint, posted 28 December 2026</div>
+<h1>AI can serve more long documents per GPU by drafting from rough notes, then checking</h1>
+<p class="credit"><b>Research by Cunyang Wei, Prajwal Singhania, Abhinav Bhatele and Yafan Huang</b>Department of Computer Science, University of Maryland, College Park. <a href="https://arxiv.org/abs/2612.45583">Read the original paper</a></p>
+</div>
+<figure class="brief"><figcaption>Same model, same 40 GB graphics card, same 128K-token documents</figcaption><p class="lane">Usual way</p><div class="row"><div>Long documents</div><div>Full notes on the GPU, 16.0 GB each</div><div><span class="big">1</span>served at a time</div></div><p class="lane">CacheSplice</p><div class="row best"><div>Long documents</div><div>Rough notes on the GPU, 2.9 GB each</div><div><span class="big">5</span>served at a time</div></div></figure>
+<div class="tldr"><h2>TL;DR</h2>
+<dl class="extract"><div><dt>Problem</dt><dd>A language model keeps working notes on everything it has read. For a document of 128K tokens, roughly 100,000 words, they take 16 GB. A 40 GB graphics card (GPU) can then serve one request at a time.</dd></div><div><dt>Idea</dt><dd>Cut every number in the notes in two. The rough part stays on the GPU and the detail moves to ordinary memory. The model drafts a few words from the rough notes, then checks them with the details that matter.</dd></div><div><dt>Result</dt><dd>Five requests fit in place of one, and together they produce text 3.3 times faster. Test scores stayed level with full notes.</dd></div><div><dt>Watch out</dt><dd>A single request gained only 1.3 times at that length, and nothing at 32K tokens. The timings leave out reading the document, and no code release was found.</dd></div></dl>
+<h3>The benefits</h3><ul class="gains"><li><b>More from each GPU</b><strong>1 request to 5</strong>At 128K tokens, total output rose 3.3 times. The gain needs several requests running together.</li><li><b>Less scarce memory</b><strong>16.0 GB to 2.9 GB</strong>That is GPU memory per request at the 2-bit setting. Another 6.0 GB moves to the server's ordinary memory, which has to be there.</li><li><b>Answers hold up</b><strong>49.8 against 49.7</strong>Average score on LongBench, a set of 16 long-document tasks, against full notes. Tested on a model with 8 billion parameters.</li><li><b>No second model</b><strong>One set of weights</strong>The same model drafts and checks, so there is no smaller helper model to choose, host and update.</li></ul></div>
+</div></header>
+
+<div class="navw"><nav class="in scroll nav" aria-label="Sections"><a href="#see">See it work</a><a href="#how">How it works</a><a href="#architecture">Architecture</a><a href="#results">Results</a><a href="#maths">Maths</a><a href="#demo">Try it</a><a href="#build">Build it</a><a href="#work">At work</a><a href="#recipe">Recipe</a><a href="#words">Glossary</a><a href="#limits">Limits</a></nav></div>
+
+<section class="hero" id="see"><div class="in">
+<div><h2>See it work</h2><p style="margin-top:14px">A model is writing out a contract clause. Its rough notes are quick to read but misremember a few words. Step through the rounds, change how many words it drafts before each check, then try leaving the check out.</p>
+<div class="race" id="race"></div></div>
+<div>
+<div class="sw"><button id="k1on" aria-pressed="true">Draft, then check</button><button id="k1off" aria-pressed="false">Draft only</button></div>
+<div class="step"><button id="gd" aria-label="Draft one word fewer">−</button><output id="gv" aria-live="polite"></output><button id="gu" aria-label="Draft one word more">+</button></div>
+<p id="said" aria-label="Text so far"></p>
+<p id="last" aria-live="polite"></p>
+<div class="sw"><button id="go">Next round</button><button id="re">Start again</button></div>
+<p class="note">A made-up clause with three planted slips. The paper's drafts slip less often.</p>
+</div>
+</div></section>
+
+<section id="how"><div class="in">
+<h2>Most of the notes barely matter at any moment, so most can stay rough</h2>
+<p class="eq"><em>speed</em> = words kept per round ÷ (time to draft + time to check)</p>
+<div class="three">
+<div><h3>Split every number</h3><p>The notes are long lists of numbers. Each is stored in 8 bits, then cut. The first 2 or 4 bits give a rough value and stay on the GPU. The rest go to ordinary memory.</p></div>
+<div><h3>Draft, and note what matters</h3><p>The model writes a few words using only rough values. As it does, it sees which past words it is paying attention to, and asks for the details of those.</p></div>
+<div><h3>Check in one go</h3><p>The details are joined back to the rough values, and all the drafted words are checked in a single pass. Everything up to the first mistake is kept, and the mistake is replaced.</p></div>
+</div>
+</div></section>
+
+<section id="architecture"><div class="in">
+<h2>The architecture: one store split in two, and a loop that drafts and checks</h2>
+<p>Nothing is trained. The model's weights stay as they are. Select any box to see what goes in and what comes out.</p>
+<figure class="arch"><figcaption>The whole system</figcaption>
+<p class="lane">Once, when the document arrives</p>
+<div class="flow"><button class="node data" aria-pressed="false" data-i="In: the user's document and question. Out: a list of tokens, which are pieces of words. The paper tests 32K, 64K and 128K tokens.">Prompt<small>32K to 128K tokens</small></button><button class="node" aria-pressed="false" data-i="In: the tokens. Out: two lists of numbers per token in every layer, called the key and the value. Together these notes are the KV cache. This step is the same as usual and is not included in the paper's timings.">Model reads it<small>Builds the KV cache</small></button><button class="node key" aria-pressed="false" data-i="In: each key and value. Out: an 8-bit code cut into a rough part of 2 or 4 bits and a detail part with the remaining 6 or 4 bits.">Split<small>Rough part and detail part</small></button><button class="node data" aria-pressed="false" data-i="In: the two parts. Out: two stores. For one 128K-token request with 2 rough bits, 2.9 GB sits on the GPU, including working buffers, and 6.0 GB in ordinary memory.">Two stores<small>GPU for rough, host for detail</small></button></div>
+<p class="lane">Live, every few words</p>
+<div class="flow"><button class="node key" aria-pressed="false" data-i="In: the text so far and the rough notes on the GPU. Out: several drafted tokens, one after another, plus a list of which past tokens got the most attention.">Draft<small>Rough notes only</small></button><button class="node key" aria-pressed="false" data-i="In: the list of important past tokens. Out: their detail bits, copied to the GPU while the next token is being drafted. Each one travels once per round. This overlap raised throughput by 10% to 18%.">Fetch<small>Details for what matters</small></button><button class="node key" aria-pressed="false" data-i="In: all drafted tokens, the joined 8-bit notes for important tokens and rough notes for the rest. Out: the careful choice at every drafted position, from one pass through the model.">Check<small>All drafts in one pass</small></button><button class="node" aria-pressed="false" data-i="In: the drafts and the careful choices. Out: every draft up to the first mismatch, then the careful token in its place. Later drafts are thrown away.">Keep or fix<small>Up to the first mistake</small></button></div>
+<p class="back-to">The kept words join the text, and the next round begins</p>
+<output aria-live="polite"></output></figure>
+<figure class="arch"><figcaption>Inside the check</figcaption>
+<p class="lane">Past tokens that matter</p>
+<div class="flow"><button class="node data" aria-pressed="false" data-i="In: requests made while drafting. Out: the missing 6 or 4 bits for the chosen tokens, sitting in a small reusable buffer on the GPU.">Fetched details<small>For chosen tokens only</small></button><button class="node key" aria-pressed="false" data-i="In: the rough bits already on the GPU and the fetched bits. Out: the full 8-bit code. Nothing is stored twice, because the two parts are simply put side by side.">Splice<small>Rough + detail = 8 bits</small></button><button class="node" aria-pressed="false" data-i="In: the 8-bit notes. Out: a partial answer based on the chosen tokens only.">Sparse pass<small>Attention over chosen tokens</small></button></div>
+<p class="lane">Everything else</p>
+<div class="flow"><button class="node data" aria-pressed="false" data-i="In: nothing new. These codes never leave the GPU. Out: 2 or 4 bits per number for every past token.">Rough notes<small>All other past tokens</small></button><button class="node data" aria-pressed="false" data-i="In: the newest tokens. Out: their notes at full precision, because a small recent window is not compressed.">Add recent tokens<small>Their notes are kept in full</small></button><button class="node" aria-pressed="false" data-i="In: rough notes and recent tokens, with the chosen tokens hidden so that they are not counted twice. Out: a second partial answer.">Dense pass<small>Attention over the rest</small></button></div>
+<p class="back-to">The two partial answers are merged into one, as if all the notes had been read together</p>
+<output aria-live="polite"></output></figure>
+</div></section>
+
+<section id="results" class="zone"><div class="in">
+<h2>Three results worth remembering</h2>
+<div class="fig"><div><h3>The win comes from fitting more requests at once</h3><p>This is Llama-3.1-8B on a 40 GB A100 GPU, against vLLM, a widely used serving engine. With each system running as many requests as it could hold, CacheSplice produced 2.5, 3.2 and 3.3 times as much text per second at 32K, 64K and 128K tokens. With one request each, the gains were none, 1.1 and 1.3 times. In these tests the system picked 2 or 4 bits for itself.</p></div><div><div class="leg"><span class="g">vLLM, full notes</span><span>CacheSplice</span></div><div id="c1"></div><p class="note">Most requests served at once, by length of prompt</p></div></div>
+<div class="fig"><div><h3>It uses the least GPU memory of the six set-ups compared</h3><p>Ordinary speculative decoding needs more than the usual way, because it holds a second model with notes of its own. JetFire comes close to CacheSplice on the GPU but keeps 16.0 GB in ordinary memory. CacheSplice keeps 6.0 GB there with 2 bits, or 4.0 GB with 4 bits.</p></div><div><div class="leg"><span class="g">Full notes</span><span class="k">Other methods</span><span>CacheSplice</span></div><div id="c2"></div><p class="note">GPU memory for the notes of one 128K-token request, in GB (counted as GiB, as in the paper)</p></div></div>
+<div class="fig"><div><h3>The check is what protects accuracy</h3><p>Accepting every draft without a check cost 8.9 points. Checking with the fetched details alone, and ignoring every other past token, cost 2.6. Fetched details plus rough notes for the rest matched full precision. Gaps of a point or less should be read as level.</p></div><div><div class="leg"><span class="g">Full notes</span><span class="k">One part removed</span><span>CacheSplice</span></div><div id="c3"></div><p class="note">RULER score at 128K tokens, Llama-3.1-8B. Higher is better</p></div></div>
+</div></section>
+
+<section id="maths"><div class="in">
+<h2>The maths</h2>
+<div class="fig"><div><h3>One number becomes a rough part and a detail part</h3><p>Think of the price 182. "One hundred and something" is rough, and "82" is the detail. Computers do the same in twos. In binary, 182 is 10110110. The first two digits, 10, are worth 2. The last six, 110110, are worth 54. Then 64 × 2 + 54 = 182, so nothing is lost by cutting it.</p></div><div class="eqs">
+<div class="scroll"><math display="block"><mi>c</mi><mo>=</mo><msup><mn>2</mn><msub><mi>b</mi><mtext>detail</mtext></msub></msup><mspace width=".15em"></mspace><msub><mi>c</mi><mtext>rough</mtext></msub><mo>+</mo><msub><mi>c</mi><mtext>detail</mtext></msub></math></div>
+<div class="scroll"><math display="block"><msub><mi>b</mi><mtext>rough</mtext></msub><mo>+</mo><msub><mi>b</mi><mtext>detail</mtext></msub><mo>=</mo><mn>8</mn></math></div>
+<p class="read"><b>In words:</b> the full code is the rough part, scaled up, plus the detail part. Together they always use 8 bits.</p><dl class="sym"><dt>c</dt><dd>the full code for one number in the notes, a whole number from 0 to 255</dd><dt>c<sub> rough</sub></dt><dd>the first few binary digits, kept on the GPU</dd><dt>c<sub> detail</sub></dt><dd>the remaining digits, kept in ordinary memory</dd><dt>b<sub> rough</sub>, b<sub> detail</sub></dt><dd>how many digits each part has: 2 and 6, or 4 and 4</dd><dt>2<sup>b</sup></dt><dd>2 multiplied by itself b times. With 6 detail digits it is 64</dd></dl></div></div>
+<div class="fig"><div><h3>Without the detail, guess the middle</h3><p>While drafting, the detail is out of reach. The system does not pretend it is zero. It assumes the middle of what it could be. With 6 missing digits the detail lies between 0 and 63, so it uses 31.5. The worst possible miss is then 31.5 steps. Assuming zero could miss by 63.</p><p>For code 182 on a scale from −1 to 1, the full value is 0.42. The middle guess gives 0.25, and assuming zero gives 0.00.</p></div><div class="eqs">
+<div class="scroll"><math display="block"><msub><mover><mi>x</mi><mo>^</mo></mover><mtext>rough</mtext></msub><mo>=</mo><mi>z</mi><mo>+</mo><mi>s</mi><mo>(</mo><msup><mn>2</mn><msub><mi>b</mi><mtext>detail</mtext></msub></msup><msub><mi>c</mi><mtext>rough</mtext></msub><mo>+</mo><mi>δ</mi><mo>)</mo></math></div>
+<div class="scroll"><math display="block"><mi>δ</mi><mo>=</mo><mfrac><mrow><msup><mn>2</mn><msub><mi>b</mi><mtext>detail</mtext></msub></msup><mo>−</mo><mn>1</mn></mrow><mn>2</mn></mfrac></math></div>
+<p class="read"><b>In words:</b> start at the bottom of the scale, then move up by the rough code plus half of whatever is missing.</p><dl class="sym"><dt>x̂<sub> rough</sub></dt><dd>the approximate value used for drafting. The hat means "an estimate of"</dd><dt>z</dt><dd>the bottom of the scale, −1 in the example</dd><dt>s</dt><dd>the size of one step on the scale, 1/128 in the example</dd><dt>δ</dt><dd>delta, the middle of the missing detail: 31.5 for 6 digits, 7.5 for 4</dd></dl></div></div>
+<div class="fig"><div><h3>Fetch details only where the attention is</h3><p>To choose its next word, a model gives every past token a weight. The weights add up to 1, and a few tokens take most of it. An error in a token with almost no weight hardly shows in the answer. So the system fetches details for tokens whose weight is close to the largest, up to a fixed budget, and leaves the rest rough.</p><p>If 512 tokens are fetched, the largest weight left rough can be at most 1/513, about 0.2%.</p></div><div class="eqs">
+<div class="scroll"><math display="block"><mtext>fetch</mtext><mspace width=".35em"></mspace><mi>i</mi><mspace width=".35em"></mspace><mtext>if</mtext><mspace width=".35em"></mspace><msub><mi>w</mi><mi>i</mi></msub><mo>≥</mo><msup><mi>e</mi><mrow><mo>−</mo><mi>τ</mi></mrow></msup><msub><mi>w</mi><mtext>top</mtext></msub></math></div>
+<div class="scroll"><math display="block"><mtext>average of</mtext><mspace width=".35em"></mspace><msup><mrow><mo>‖</mo><mi>Δ</mi><mi>o</mi><mo>‖</mo></mrow><mn>2</mn></msup><mo>≤</mo><msup><mi>σ</mi><mn>2</mn></msup><msub><mi>w</mi><mtext>left</mtext></msub></math></div>
+<p class="read"><b>In words:</b> refine every token that matters nearly as much as the top one. The error that remains is limited by the heaviest token left rough.</p><dl class="sym"><dt>i</dt><dd>a label for one past token</dd><dt>w<sub> i</sub></dt><dd>the attention weight of that token, a share between 0 and 1</dd><dt>w<sub> top</sub>, w<sub> left</sub></dt><dd>the largest weight of all, and the largest among tokens left rough</dd><dt>e</dt><dd>a fixed number, about 2.718</dd><dt>τ</dt><dd>tau, how far below the top a token may fall and still be fetched. At τ = 4 the cut-off is about 1.8% of the top weight</dd><dt>Δ o</dt><dd>the change in the model's internal answer caused by rough notes. Δ means "change in", and o is the output</dd><dt>‖ ‖<sup>2</sup></dt><dd>the overall size of a list of numbers: square each one and add them up</dd><dt>σ<sup>2</sup></dt><dd>sigma squared, a fixed limit on how wrong one rough token can be</dd></dl><p class="note">The limit ignores knock-on effects, and the paper says so. Its notation is p for the weights and U for the tokens left rough.</p></div></div>
+<div class="fig"><div><h3>Move the cut-off</h3><p>Raise τ and more tokens get their details. The heaviest one still rough shrinks fast at first, then hardly at all. That is why a small budget goes a long way.</p></div><div class="ctl"><label for="tau">Cut-off τ <span id="tv"></span></label><input type="range" id="tau" min="0" max="80" step="5" value="20"><div class="cols" id="wcols" role="img" aria-label="Attention weights of 24 past tokens, largest first"></div><div class="leg" style="margin-top:10px"><span class="k">Details fetched</span><span class="g">Left rough</span></div><p id="ts" aria-live="polite" style="font-weight:600"></p><p class="note">24 made-up past tokens, largest weight first</p></div></div>
+<div class="fig"><div><h3>Draft length is a trade between hits and waste</h3><p>If each drafted token is right 93% of the time and four are drafted, a round yields 4.35 tokens on average. At 88% it yields 3.94. Those were the paper's hit rates at 2 bits, with and without its way of scaling the numbers. Long drafts share the cost of a check, but every token after a mistake is wasted.</p></div><div class="eqs">
+<div class="scroll"><math display="block"><mi>n</mi><mo>=</mo><mfrac><mrow><mn>1</mn><mo>−</mo><msup><mi>p</mi><mrow><mi>γ</mi><mo>+</mo><mn>1</mn></mrow></msup></mrow><mrow><mn>1</mn><mo>−</mo><mi>p</mi></mrow></mfrac></math></div>
+<div class="scroll"><math display="block"><mtext>throughput</mtext><mo>=</mo><mfrac><mrow><mi>B</mi><mi>n</mi></mrow><mrow><mi>γ</mi><mspace width=".15em"></mspace><msub><mi>t</mi><mtext>draft</mtext></msub><mo>+</mo><msub><mi>t</mi><mtext>check</mtext></msub></mrow></mfrac></math></div>
+<p class="read"><b>In words:</b> tokens gained in a round, for all requests together, divided by the time the round takes.</p><dl class="sym"><dt>n</dt><dd>the average number of tokens gained per round, counting the one the check supplies</dd><dt>p</dt><dd>the chance that a drafted token passes the check, from 0 to 1</dd><dt>γ</dt><dd>gamma, how many tokens are drafted before each check</dd><dt>B</dt><dd>the batch: how many requests run together</dd><dt>t<sub> draft</sub>, t<sub> check</sub></dt><dd>the time for one drafted token, and for one check</dd></dl></div></div>
+<div class="fig"><div><h3>Change the hit rate</h3><p>The better the drafts, the longer they should be. CacheSplice uses this formula to pick a draft length, measures the hit rate over the last 64 tokens, and adjusts as it goes.</p></div><div class="ctl"><label for="hit">Drafts that pass <span id="hv"></span></label><input type="range" id="hit" min="50" max="98" step="1" value="93"><div id="c5"></div><p id="hs" aria-live="polite" style="font-weight:600"></p><p class="note">Tokens per unit of time for each draft length. Made-up timings: one drafted token takes 1 unit and one check takes 3</p></div></div>
+<div class="fig"><div><h3>Why not ignore the rest?</h3><p>Earlier systems such as Quest fetch the important tokens and skip the others. Each skipped token matters little, but there are a great many of them. CacheSplice already has rough values for them on the GPU, so it uses those. The paper measured the error both ways.</p></div><div><table><thead><tr><th>Llama-3.1-8B</th><th>Rest ignored</th><th>Rest at 2 bits</th></tr></thead><tbody><tr><td>Error, τ = 4</td><td>36%</td><td class="w">11%</td></tr><tr><td>Error, τ = 12</td><td>10%</td><td class="w">1%</td></tr><tr><td>RULER score, 128K</td><td>65.7</td><td class="w">68.9</td></tr></tbody></table><p class="note">Errors are approximate, measured on the attention output at 32K tokens. Full precision scored 68.3 on RULER.</p></div></div>
+</div></section>
+
+<section id="demo"><div class="in">
+<h2>Fetch a few details and watch the error fall</h2>
+<div class="ex">
+<div><div class="cols" id="dcols" aria-hidden="true"></div><div id="bits" role="img" aria-label="Eight binary digits for each of 24 past tokens, showing which are on the GPU, which were fetched and which are left behind"></div><div class="leg" style="margin-top:14px"><span>On the GPU</span><span class="k">Fetched</span><span class="o">Left in ordinary memory</span></div><p class="note">Each column is one number from one past token, most important on the left. Bars show attention. Faded squares are zeros.</p></div>
+<div class="ctl">
+<div class="sw"><button id="b2" aria-pressed="true">2 rough bits</button><button id="b4" aria-pressed="false">4 rough bits</button></div>
+<div class="sw"><button id="rk" aria-pressed="true">Use the rest roughly</button><button id="rd" aria-pressed="false">Ignore the rest</button></div>
+<label for="nf">Tokens fetched <span id="nv"></span></label><input type="range" id="nf" min="0" max="24" value="0">
+<div class="big" id="ev"></div><p id="es" aria-live="polite" style="font-weight:600"></p>
+</div></div>
+<details><summary>Run it yourself in Python</summary><button class="cp" data-for="code">Copy code</button>
+<pre id="code">import numpy as np
+
+rng = np.random.default_rng(2)
+w = np.exp(5.12 * rng.random(24) ** 2)      # attention on 24 past tokens
+w /= w.sum()
+x = rng.normal(size=(24, 8))                # what each token holds
+
+a = np.abs(x).max(1, keepdims=True)         # one scale per token
+s, z = a / 128, -a
+code = np.clip(np.round((x - z) / s), 0, 255).astype(int)   # 8 bits
+full = w @ (z + s * code)                   # the careful answer
+order = np.argsort(-w)                      # most important first
+
+def error(low, fetched, drop=False):
+    r = 8 - low                             # bits kept off the GPU
+    middle = (2 ** r - 1) / 2
+    rough = z + s * ((code &gt;&gt; r) * 2 ** r + middle)
+    use = np.zeros(24, bool)
+    use[order[:fetched]] = True             # details fetched for these
+    if drop:
+        out = w[use] / w[use].sum() @ (z + s * code)[use]
+    else:
+        out = w @ np.where(use[:, None], z + s * code, rough)
+    return 100 * np.linalg.norm(out - full) / np.linalg.norm(full)
+
+for low in (2, 4):
+    print(low, "bits:", [f"{error(low, n):.1f}%" for n in (0, 4, 8, 12)])
+print("2 bits, rest left out:",
+      [f"{error(2, n, drop=True):.1f}%" for n in (4, 8, 12)])</pre>
+<p class="note">Output with 2 bits: 22.6%, 9.5%, 3.4% and 1.2% error after fetching 0, 4, 8 and 12 tokens. With 4 bits: 8.4%, 2.2%, 0.6% and 0.4%. Ignoring the rest at 4, 8 and 12 tokens: 38.0%, 21.1% and 8.4%. The data is random and is the same as in the demo above. Attention weights are taken as exact here, to keep the example short.</p></details>
+</div></section>
+
+<section id="build"><div class="in">
+<h2>Build it: the settings, the costs and the code</h2>
+<dl class="set">
+<div><dt>Bits</dt><dd>8 in total, with 2 or 4 kept on the GPU. Two suits long prompts and many requests. Four suits single requests and shorter prompts</dd></div>
+<div><dt>Keys</dt><dd>One scale per position in the list, shared by groups of 128 tokens, because a few positions hold much larger numbers than the others</dd></div>
+<div><dt>Values</dt><dd>First mixed by a Hadamard rotation, which spreads large numbers evenly across the list. Then one scale per token</dd></div>
+<div><dt>Cut-off τ</dt><dd>Tuned for each model. The text gives 4 and 12 as examples but not the final settings</dd></div>
+<div><dt>Draft length γ</dt><dd>Chosen by the throughput formula, then adjusted using the last 64 tokens</dd></div>
+<div><dt>Link</dt><dd>PCIe 4.0, the connection between ordinary memory and the GPU, at 32 GB per second each way</dd></div>
+<div><dt>Hardware</dt><dd>One Nvidia A100 GPU, with 40 GB for the 8B model and 80 GB for the larger ones</dd></div>
+<div><dt>GPU code</dt><dd>A hand-written attention routine that reads packed 2-bit codes directly, 4.8 times as fast as FlashAttention-2</dd></div>
+</dl>
+<div class="three">
+<div><h3>Work out the size of the notes first</h3><p>Llama-3.1-8B has 32 layers, each with 8 heads of 128 numbers, for a key and a value, at 2 bytes each. That is 128 KB a token, or 16 GB for 128K tokens. At 2 bits the codes alone take 2 GB. The paper measures 2.9 GB with buffers and other extras.</p></div>
+<div><h3>Never fetch everything</h3><p>Moving all 6 GB of detail over a 32 GB per second link takes about 0.2 seconds, which is far too slow for every round. The details of 512 tokens come to 24 MB, or under a thousandth of a second.</p></div>
+<div><h3>Budget for ordinary memory too</h3><p>Five requests at 6 GB each need 30 GB of server memory. Watch the hit rate as well. If it drops, drafts are wasted and the gain goes with them, so log it for every request.</p></div>
+</div>
+<p class="note" style="margin-top:20px">The settings are the paper's. The three tips and their arithmetic are extra suggestions, apart from the 16 GB, 2.9 GB, 6 GB and 32 GB per second figures, which are the paper's.</p>
+<details><summary>Split, fetch and splice, in NumPy</summary><button class="cp" data-for="k1">Copy code</button>
+<pre id="k1">import numpy as np
+
+def hadamard(n):                       # n must be a power of two
+    h = np.ones((1, 1))
+    while len(h) &lt; n:
+        h = np.block([[h, h], [h, -h]])
+    return h / np.sqrt(n)
+
+def split(x, s, z, low):
+    """8-bit codes, cut into a rough part (GPU) and a detail part (host)."""
+    c = np.clip(np.round((x - z) / s), 0, 255).astype(np.uint8)
+    return c &gt;&gt; (8 - low), c &amp; (2 ** (8 - low) - 1)
+
+def read(rough, s, z, low, detail=None):
+    r = 8 - low
+    rest = (2 ** r - 1) / 2 if detail is None else detail
+    return z + s * (rough * 2.0 ** r + rest)
+
+def key_grid(k, low):                  # one range per channel
+    lo, hi, r = k.min(0), k.max(0), 8 - low
+    s = (hi - lo) / (2 ** low - 1) / 2 ** r
+    return s, lo - s * (2 ** r - 1) / 2
+
+def value_grid(v):                     # one range per token
+    a = np.abs(v).max(1, keepdims=True)
+    return a / 128, -a
+
+def attend(q, k, v):
+    score = k @ q / np.sqrt(len(q))
+    w = np.exp(score - score.max())
+    return w / w.sum() @ v, w / w.sum()
+
+def pick(w, tau, budget):
+    """Tokens close enough to the top one, at most budget of them."""
+    near = np.flatnonzero(w &gt;= np.exp(-tau) * w.max())
+    return near[np.argsort(-w[near])[:budget]]
+
+rng = np.random.default_rng(0)
+n, d, H = 4096, 64, hadamard(64)
+k = rng.normal(size=(n, d)) * np.where(np.arange(d) &lt; 4, 6, 1)
+v = rng.standard_t(3, size=(n, d))     # a few very large numbers
+q = k[100] * 0.5 + k[2000] * 0.5 + rng.normal(size=d)
+exact, _ = attend(q, k, v)
+
+for low in (2, 4):
+    ks, kz = key_grid(k, low)
+    vs, vz = value_grid(v @ H)         # rotate, then quantise
+    kr, kd = split(k, ks, kz, low)
+    vr, vd = split(v @ H, vs, vz, low)
+    K, V = read(kr, ks, kz, low), read(vr, vs, vz, low)
+    draft, w = attend(q, K, V)         # rough notes only
+    i = pick(w, tau=8, budget=512)     # which details to fetch
+    K[i] = read(kr[i], ks, kz, low, kd[i])
+    V[i] = read(vr[i], vs[i], vz[i], low, vd[i])
+    check, _ = attend(q, K, V)         # spliced: 8 bits where it matters
+    err = lambda o: np.linalg.norm(o @ H.T - exact) / np.linalg.norm(exact)
+    print(f"{low} bits: draft error {err(draft):.1%}, "
+          f"fetched {len(i)} of {n}, checked error {err(check):.1%}")</pre>
+<p class="note">Output with 2 bits: draft error 117.0%, 23 of 4,096 tokens fetched, checked error 2.6%. With 4 bits: 13.9%, 37 tokens and 2.5%. This ran on random numbers, which are harder to compress than a real model's notes, so the draft errors are not a guide to real ones. It uses one key scale for the whole prompt, not groups of 128 tokens.</p></details>
+<details style="margin-top:0"><summary>The draft-and-check loop</summary><button class="cp" data-for="k2">Copy code</button>
+<pre id="k2">import random
+
+def generate(start, draft_next, check, gamma, length):
+    """draft_next(text) -&gt; one token from the rough cache.
+    check(text, drafts) -&gt; the careful model's token at each position,
+    gamma + 1 of them, from one batched pass."""
+    text, rounds = list(start), 0
+    while len(text) &lt; length:
+        drafts = []
+        for _ in range(gamma):
+            drafts.append(draft_next(text + drafts))
+        careful = check(text, drafts)
+        ok = 0
+        while ok &lt; gamma and drafts[ok] == careful[ok]:
+            ok += 1
+        text += drafts[:ok] + [careful[ok]]   # a fix, or one bonus token
+        rounds += 1
+    return text[:length], rounds
+
+# Stand-in model: the next token depends on the last two.
+# The rough version gives a different token 7% of the time.
+def careful_next(text):
+    return random.Random(f"{text[-2:]}{len(text)}").randrange(1000)
+
+def rough_next(text):
+    slip = random.Random(f"slip{text[-2:]}{len(text)}").random() &lt; 0.07
+    return careful_next(text) + slip
+
+def check(text, drafts):
+    return [careful_next(text + drafts[:i]) for i in range(len(drafts) + 1)]
+
+plain = [1, 2]
+while len(plain) &lt; 20000:
+    plain.append(careful_next(plain))
+fast, rounds = generate([1, 2], rough_next, check, gamma=4, length=20000)
+print("same text:", fast == plain)
+print("tokens per round:", round(19998 / rounds, 2))
+print("formula:", round((1 - 0.93 ** 5) / (1 - 0.93), 2))</pre>
+<p class="note">Output: same text, True. Tokens per round 4.32, against 4.35 from the formula. It was tested only on this stand-in, not on a language model. Here the check is perfect, so the text matches exactly. In CacheSplice the check is itself slightly approximate, so it matches full precision closely, not word for word.</p></details>
+</div></section>
+
+<section id="work" class="zone"><div class="in">
+<h2>Where you would meet this at work</h2>
+<p style="margin-top:12px">These examples are illustrations built on the paper's findings, not cases from it.</p>
+<div class="case"><div><h3>A law firm reviewing contracts in-house</h3><p>Client papers cannot leave the building, so the model runs on the firm's own GPUs.</p></div><div><span>What goes wrong</span><p>One long contract bundle fills the card. Nine colleagues wait in a queue and ask for more hardware.</p></div><div><span>What to try</span><p>Measure how much GPU memory goes on notes. If that is the limit, compress them before buying another card.</p></div></div>
+<div class="case"><div><h3>A software team with a coding assistant</h3><p>Each request carries large parts of the codebase, so prompts are long and many arrive together.</p></div><div><span>What goes wrong</span><p>The assistant is quick in the morning and crawls after lunch, when everyone is using it.</p></div><div><span>What to try</span><p>Test with busy-hour traffic, not one user. This method earns its keep when requests overlap.</p></div></div>
+<div class="case"><div><h3>An insurer summarising claim files overnight</h3><p>Thousands of files, each with years of letters and medical reports, have to be ready by morning.</p></div><div><span>What goes wrong</span><p>The files are cut into pieces to fit, and facts that sit in two different pieces are never connected.</p></div><div><span>What to try</span><p>Keep each file whole and run several at once. Track cost per finished file, and include the time spent reading it.</p></div></div>
+</div></section>
+
+<section id="recipe"><div class="in">
+<h2>Find out what you are short of, and write GPU code last</h2>
+<ol>
+<li><b>Check that memory is the limit.</b> Log prompt length, requests running together and GPU memory used by the KV cache. If prompts are short or requests rarely overlap, stop here. <span class="note">Suggestion, not tested in the paper.</span></li>
+<li><b>Try a plain 4-bit cache.</b> In the paper's tests, BitDecoding's 4-bit notes lost at most 1.3 RULER points, with no drafting at all. <span class="note">Accuracy tested in the paper. Overall throughput is not reported.</span></li>
+<li><b>For shorter prompts, try a small helper model.</b> At 32K tokens with one or two requests, ordinary speculative decoding was faster than CacheSplice. It ran out of memory beyond three requests. <span class="note">Tested in the paper.</span></li>
+<li><b>Measure your own hit rate.</b> Save the notes from real prompts, cut them to 2 and 4 bits with the code above, and count how often the rough model picks the same next token. <span class="note">Suggestion, not tested in the paper.</span></li>
+<li><b>Build or wait for the full system.</b> The speed depends on custom GPU routines. Take this on only if prompts are long, requests overlap and the hit rate is high. <span class="note">Tested on A100 GPUs with three open models.</span></li>
+</ol>
+</div></section>
+
+<section id="words"><div class="in">
+<h2>Glossary</h2>
+<dl class="gloss"><div><dt>Token</dt><dd>A piece of text, roughly three quarters of an English word. 128K tokens is about 100,000 words.</dd></div><div><dt>GPU</dt><dd>The graphics card that runs the model. It is very fast but has a small, expensive memory of its own.</dd></div><div><dt>Ordinary memory</dt><dd>The server's main memory, also called host memory. It is larger and cheaper than GPU memory, and slower to reach from the GPU.</dd></div><div><dt>KV cache</dt><dd>The model's working notes: a key and a value for every token it has read, kept so that it need not read the text again. K is for key and V for value.</dd></div><div><dt>Attention</dt><dd>The step where a model weighs up all past tokens to decide which ones matter for the next word.</dd></div><div><dt>Bit</dt><dd>One binary digit, 0 or 1. Two bits can tell 4 levels apart, 4 bits can tell 16 and 8 bits can tell 256.</dd></div><div><dt>Quantisation</dt><dd>Storing numbers with fewer bits. It saves space and loses some precision.</dd></div><div><dt>Full precision</dt><dd>Here, the usual 16 bits for each number, in a format called BF16.</dd></div><div><dt>Speculative decoding</dt><dd>Drafting several tokens cheaply, then checking them all in one careful pass. It is called self-speculative when the same model does both.</dd></div><div><dt>Hit rate</dt><dd>The share of drafted tokens that pass the check. Papers call it the acceptance rate.</dd></div><div><dt>Throughput</dt><dd>Tokens written per second, added up over every request running at the time.</dd></div><div><dt>Batch</dt><dd>The group of requests a GPU works on together.</dd></div><div><dt>Hadamard rotation</dt><dd>A fixed mix of adding and subtracting that spreads a few large numbers over the whole list. It can be undone exactly.</dd></div><div><dt>vLLM</dt><dd>A popular open-source engine for serving language models, used here as the main comparison.</dd></div><div><dt>RULER and LongBench</dt><dd>Two public sets of tests for how well models use long documents. Scores run up to 100.</dd></div><div><dt>Mixture of experts</dt><dd>A model made of many smaller parts, of which only a few are used for each token.</dd></div></dl>
+</div></section>
+
+<section id="limits" class="zone"><div class="in">
+<h2>How far to trust it</h2>
+<div class="fig" style="padding-bottom:20px"><div><h3>The gain shrinks on larger models</h3><p>The headline 3.3 times is the best case: the smallest model and the longest prompt. On Qwen3-14B the most was 2.1 times. On a 30B mixture-of-experts model it was 1.7, and a single 32K-token request ran 1.2 times slower than vLLM.</p></div><div><div id="c4"></div><p class="note">Total CacheSplice output compared with vLLM, each at its largest batch. 1× means no gain</p></div></div>
+<ul style="padding-left:1.2em;margin:14px 0 0;max-width:70ch"><li>It is a preprint. No code release was found, and much of the speed comes from custom GPU routines that are hard to reproduce.</li><li>Timings cover writing the answer only, with 128 tokens written per request. Reading a long document takes time too, and the paper leaves that out.</li><li>A simpler option did nearly as well on accuracy. A plain 4-bit cache scored 69.4 on RULER at 128K tokens with Llama, against 68.9 for CacheSplice. The paper compares the two on attention speed, but gives no overall throughput for the plain version.</li><li>At 32K tokens with one or two requests, ordinary speculative decoding with a small helper model was faster.</li><li>On Qwen3-14B, CacheSplice was up to a point below full precision on RULER. The paper reports no repeat runs or error bars for its speed tests.</li><li>All tests used one generation of GPU, the A100. Newer cards have different balances of memory and speed.</li></ul>
+<h3 style="padding-top:34px">Read the original</h3>
+<p style="margin-top:12px">Cunyang Wei, Prajwal Singhania, Abhinav Bhatele and Yafan Huang, University of Maryland, College Park. <a href="https://arxiv.org/abs/2612.45583">CacheSplice: An Efficient Self-Speculative System for Long-Context Large Language Model Inference</a>, arXiv 2612.45583.</p>
+<p class="note" style="margin-top:12px">Figures on this page come from the paper's Tables 2 and 3, Figures 1, 4, 9 and 11, equations 3.1 to 3.5 and 4.3, and sections 2 to 5. They were taken from the web version of the paper.</p>
+</div></section>
+
+<script>
+{
+const $=i=>document.getElementById(i),press=(a,b,v)=>{$(a).setAttribute('aria-pressed',!!v);$(b).setAttribute('aria-pressed',!v)};
+const T='Either party may end this contract with ninety days notice before 30 June in writing to the registered office'.split(' '),S={7:'thirty',12:'July',17:'nearest'};
+const rough=i=>S[i]||T[i];
+let chk=true,len=3,turn=0;
+const play=()=>{
+ let at=0,bad=0,out=[],info=null,passes=0;
+ for(let r=0;r<turn&&at<T.length;r++){
+  const from=at,d=[];for(let i=at;i<Math.min(at+len,T.length);i++)d.push(i);
+  out.forEach(o=>o.n=false);
+  if(chk){
+   let ok=0;while(ok<d.length&&!S[d[ok]])ok++;
+   for(let j=0;j<ok;j++)out.push({t:T[d[j]],n:true});
+   at+=ok;let extra='';
+   if(ok<d.length){out.push({t:T[at],n:true,c:'fix'});at++}else if(at<T.length){extra=T[at];out.push({t:T[at],n:true});at++}
+   info={d,ok,extra};passes++;
+  }else{d.forEach(i=>{out.push({t:rough(i),n:true,c:S[i]?'bad':''});if(S[i])bad++});at+=d.length;info={d,ok:d.length,extra:''}}
+  if(at>=T.length&&r<turn-1)turn=r+1;
+ }
+ return{out,info,passes,bad,done:at>=T.length};
+};
+const show=()=>{
+ const g=play(),n=g.out.length,span=(t,c)=>`<span class="wd ${c}">${t}</span>`;
+ $('said').innerHTML=n?g.out.map(o=>span(o.t,(o.c||'')+(o.n?' new':''))).join(' '):'<span class="note">Nothing written yet. Press Next round.</span>';
+ let m='';
+ if(g.info){const{d,ok,extra}=g.info;
+  m='<b>Drafted:</b> '+d.map((i,j)=>span(rough(i),j<ok?'':'gone')).join(' ')+'<br>';
+  if(!chk)m+=g.done?`Finished with ${g.bad} wrong words, and nothing to catch them.`:'Kept without a check.';
+  else if(ok<d.length){const lost=d.length-ok-1;m+=`<b>Check:</b> "${rough(d[ok])}" should be "${T[d[ok]]}".${lost?` The ${lost===1?'word':lost+' words'} after it ${lost===1?'is':'are'} thrown away.`:''}`}
+  else m+=`<b>Check:</b> all correct.${extra?` The check also supplies the next word, "${extra}".`:''}`;
+  if(chk&&g.done)m+=' Finished, with no wrong words.';
+ }
+ $('last').innerHTML=m;$('gv').textContent=`${len} word${len===1?'':'s'} per draft`;
+ const W=T.length;
+ $('race').innerHTML=`<p class="note" style="margin:0">Careful passes through the model for ${n} word${n===1?'':'s'}</p><div><span>Usual way</span><i style="--w:${n/W}">${n}</i></div><div class="us"><span>${chk?'With checks':'Draft only'}</span><i style="--w:${g.passes/W}">${g.passes}</i></div>`;
+ $('go').disabled=g.done;$('go').textContent=g.done?'Finished':'Next round';press('k1on','k1off',chk);
+};
+$('k1on').onclick=()=>{chk=true;show()};$('k1off').onclick=()=>{chk=false;show()};
+$('gu').onclick=()=>{len=Math.min(6,len+1);show()};$('gd').onclick=()=>{len=Math.max(1,len-1);show()};
+$('go').onclick=()=>{turn++;show()};$('re').onclick=()=>{turn=0;show()};show();
+
+const bar=(v,k,max,f)=>`<div class="b ${k}"><i style="width:calc((100% - 4.8em)*${v/max})"></i><b>${f(v)}</b></div>`;
+const row=(l,n,b)=>`<div class="r"><span><b>${l}</b>${n?`<br><span class="note">${n}</span>`:''}</span><div>${b}</div></div>`;
+const whole=v=>v,one=v=>v.toFixed(1),gb=v=>v.toFixed(1)+' GB',by=v=>v.toFixed(1)+'×';
+$('c1').innerHTML=[['32K tokens','2.5× the output',4,18],['64K tokens','3.2× the output',2,11],['128K tokens','3.3× the output',1,5]].map(([l,n,a,b])=>row(l,n,bar(a,'g',18,whole)+bar(b,'',18,whole))).join('');
+$('c2').innerHTML=[['Helper model','vanilla speculative decoding',20,'k'],['vLLM','16 bits per number',16,'g'],['QuantSpec','',8,'k'],['CacheSplice','4 rough bits',4.7,''],['JetFire','',4.2,'k'],['CacheSplice','2 rough bits',2.9,'']].map(([l,n,v,k])=>row(l,n,bar(v,k,20,gb))).join('');
+$('c3').innerHTML=[['Full notes','16 bits',68.3,'g'],['Draft only','no check',59.4,'k'],['Rest ignored','fetched details only',65.7,'k'],['CacheSplice','2 rough bits',68.9,'']].map(([l,n,v,k])=>row(l,n,bar(v,k,70,one))).join('');
+$('c4').innerHTML=[['Llama-3.1-8B','40 GB GPU',2.5,3.2,3.3],['Qwen3-14B','80 GB GPU',1.4,1.7,2.1],['Qwen3-30B-A3B','mixture of experts, 80 GB',1.3,1.5,1.7]].map(([l,n,...v])=>row(l,n,v.map((x,i)=>`<div class="grp"><span>${['32K','64K','128K'][i]}</span>${bar(x,'',3.4,by)}</div>`).join(''))).join('');
+
+const D={"w":[0.00447,0.00497,0.09379,0.00329,0.0199,0.04767,0.00377,0.0032,0.00464,0.02878,0.01588,0.00353,0.00821,0.03119,0.00786,0.02452,0.37941,0.03431,0.0069,0.00377,0.00581,0.01199,0.18369,0.06847],"a":[2.0567,1.1297,1.8014,1.8725,2.3749,2.4339,1.7668,0.9056,1.4285,1.5701,2.4573,1.9684,0.7981,1.3493,2.0752,1.7224,0.888,2.1218,1.0433,1.9696,2.0323,1.9586,1.9738,1.2942],"c":[[65,177,255,26,20,34,180,136],[250,210,152,160,109,226,0,80],[145,255,74,51,88,197,111,222],[0,205,199,31,138,211,134,196],[255,143,113,86,163,117,118,122],[162,72,48,0,191,132,207,128],[74,163,122,37,64,255,154,158],[89,31,254,113,21,109,0,155],[229,53,255,68,142,53,108,132],[93,71,73,61,0,107,161,202],[162,255,145,104,225,73,178,78],[151,0,186,118,65,237,178,131],[8,121,102,244,255,21,40,43],[0,72,119,194,253,51,180,86],[255,125,159,70,78,140,104,150],[12,177,61,255,107,210,24,160],[0,58,132,82,166,236,222,115],[46,79,116,0,173,114,113,185],[210,155,5,166,170,19,255,190],[0,136,46,202,180,56,70,135],[113,224,175,110,164,0,148,183],[116,82,165,255,141,55,222,5],[161,90,188,73,214,147,16,0],[97,255,141,135,105,201,165,156]]};
+const ord=D.w.map((_,i)=>i).sort((a,b)=>D.w[b]-D.w[a]),top=D.w[ord[0]],high=w=>Math.max(3,w/top*100)+'%';
+const tau=()=>{const t=$('tau').value/10,cut=Math.exp(-t)*top,hit=ord.filter(i=>D.w[i]>=cut),left=ord[hit.length];
+ $('tv').textContent=t.toFixed(1);$('wcols').innerHTML=ord.map((i,k)=>`<i class="${k<hit.length?'hit':''}" style="height:${high(D.w[i])}"></i>`).join('');
+ $('ts').textContent=`${hit.length} of 24 fetched. `+(left===undefined?'None are left rough.':`The heaviest one left rough has ${(D.w[left]*100).toFixed(1)}% of the attention.`)};
+$('tau').oninput=tau;tau();
+const hit=()=>{const p=$('hit').value/100,v=[1,2,3,4,5,6,7,8].map(g=>(1-p**(g+1))/(1-p)/(g+3)),m=v.indexOf(Math.max(...v));
+ $('hv').textContent=Math.round(p*100)+'%';$('c5').innerHTML=v.map((x,i)=>`<div class="grp"><span>γ = ${i+1}</span>${bar(x,i===m?'':'g',.85,z=>z.toFixed(2))}</div>`).join('');
+ $('hs').textContent=`Best choice here: draft ${m+1}${m===7?' or more':''} at a time.`};
+$('hit').oninput=hit;hit();
+
+let low=2,rest=true;
+const mix=()=>{const n=+$('nf').value,r=8-low,mid=(2**r-1)/2,use=new Set(ord.slice(0,n)),dim=D.c[0].length,full=Array(dim).fill(0),out=Array(dim).fill(0);let sum=0;
+ D.w.forEach((w,i)=>{const s=D.a[i]/128;if(use.has(i))sum+=w;D.c[i].forEach((c,j)=>{const x=-D.a[i]+s*c,q=-D.a[i]+s*((c>>r)*2**r+mid);full[j]+=w*x;if(use.has(i))out[j]+=w*x;else if(rest)out[j]+=w*q})});
+ if(!rest&&n)out.forEach((v,j)=>out[j]=v/sum);
+ const size=a=>Math.hypot(...a),err=100*size(out.map((v,j)=>v-full[j]))/size(full);
+ $('nv').textContent=`${n} of 24`;$('ev').textContent=!rest&&!n?'No answer':`Error ${err.toFixed(1)}%`;
+ $('es').textContent=!rest&&!n?'With nothing fetched and the rest ignored, there is nothing to read.':n===24?'Every detail was fetched, so this is the full 8-bit answer, at full cost.':!rest?'The ignored tokens are small one by one, but they add up.':n===0?'This is the draft: quick, and not to be trusted alone.':err<5?'Close to the full answer, with most details left behind.':'Better. The next few tokens still matter.';
+ $('dcols').innerHTML=ord.map(i=>`<i class="${use.has(i)?'hit':''}" style="height:${high(D.w[i])}"></i>`).join('');
+ let h='';for(let b=7;b>=0;b--)for(const i of ord){const v=D.c[i][0]>>b&1,g=b>=r,skip=!rest&&!use.has(i);h+=`<i class="${g&&!skip?'on':!g&&use.has(i)?'got':'off'}${v?'':' z'}"></i>`}
+ $('bits').innerHTML=h;press('b2','b4',low===2);press('rk','rd',rest)};
+$('b2').onclick=()=>{low=2;mix()};$('b4').onclick=()=>{low=4;mix()};$('rk').onclick=()=>{rest=true;mix()};$('rd').onclick=()=>{rest=false;mix()};$('nf').oninput=mix;mix();
+
+document.querySelectorAll('.cp').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText($(b.dataset.for).textContent);b.textContent='Copied'}catch{b.textContent='Select the code to copy it'}});
+document.querySelectorAll('.arch').forEach(a=>{const o=a.querySelector('output'),n=[...a.querySelectorAll('.node')],pick=x=>{n.forEach(y=>y.setAttribute('aria-pressed',y===x));o.textContent=x.dataset.i};n.forEach(x=>x.onclick=()=>pick(x));pick(n.find(x=>x.classList.contains('key'))||n[0])});
+}
+</script>
+<section class="end"><div class="in">
+<div class="box"><h2>Credit</h2><p>The research, results and ideas on this page belong to Cunyang Wei, Prajwal Singhania, Abhinav Bhatele and Yafan Huang (Department of Computer Science, University of Maryland, College Park). This is an independent explainer, not written or endorsed by them.</p><p class="note">Cunyang Wei, Prajwal Singhania, Abhinav Bhatele, Yafan Huang (2026). <a href="https://arxiv.org/abs/2612.45583">CacheSplice: An Efficient Self-Speculative System for Long-Context Large Language Model Inference</a>. arXiv 2612.45583.</p></div>
+<div class="box"><h2 id="ai-guided">AI-guided</h2><p>An AI assistant chooses each paper, reads it in full and writes the explainer. Check the original paper before relying on a figure.</p>
+<p>If this saved you some reading, you can buy me a coffee.</p><a class="cup" href="https://buymeacoffee.com/nickgardnei" target="_blank" rel="noopener noreferrer">Buy me a coffee</a></div>
+<nav class="more" aria-label="More papers"><p><span>Earlier paper</span><a href="/papers/2027-01-01-gainrank/">Search agents do better when the reranker knows what they have already read</a></p><p><span>Browse by category</span><a href="/#papers">Frontier research</a></p></nav>
+</div></section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-inner">
+    <p class="foot-name">Nick Gardner</p>
+    <p><a href="https://www.linkedin.com/in/nick-drew-gardner/" target="_blank" rel="noopener">LinkedIn</a></p>
+    <p><a href="https://medium.com/@nickgardner_68929" target="_blank" rel="noopener noreferrer">Medium</a></p>
+    <p><a href="https://buymeacoffee.com/nickgardnei" target="_blank" rel="noopener noreferrer">Buy me a coffee</a></p>
+    <p class="foot-note">Experiments distinguish trained model inference, historical tests and synthetic teaching demos. Research sources and limits appear beside each example.</p>
+  </div>
+</footer>
+
+<script src="/js/network.js?v=2846593a"></script>
+<script src="/js/wall.js?v=2846593a"></script>
+<script src="/papers/shell.js?v=2846593a"></script>
+<script src="/js/analytics.js?v=2846593a"></script>
+</body>
+</html>
