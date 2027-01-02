@@ -133,6 +133,10 @@
     } };
   })();
 
+  // The menu scrolls sideways on narrow screens: bring the current item into view.
+  var nav = document.querySelector(".nav"), here = nav && nav.querySelector("[aria-current]");
+  if (here) nav.scrollLeft += here.getBoundingClientRect().right - nav.getBoundingClientRect().right + 40;
+
   applyMotion();
   window.requestAnimationFrame(frame);
 })();

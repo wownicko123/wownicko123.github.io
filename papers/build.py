@@ -47,6 +47,9 @@ def read(path):
     for need in ('class="hero"', "<h1>", 'id="limits"', "@@META@@"):
         if need not in body:
             bad.append(f"the page has no {need}")
+    controls = len(re.findall(r'<button(?![^>]*class="cp")', body)) + len(re.findall(r'<input[^>]*type="range"|<select', body))
+    if controls < 4 or 'id="demo"' not in body or "<script>" not in body:
+        bad.append(f"every page must be interactive: it needs a working id=\"demo\" section and at least 4 controls, and has {controls}")
     ids = re.findall(r'\sid="([^"]+)"', body)
     bad += [f"id used twice: {i}" for i in sorted({i for i in ids if ids.count(i) > 1})]
     bad += [f"id belongs to the site: {i}" for i in ids if i in ("main", "net", "wall", "bgVideo", "soundBtn", "soundLabel", "tip")]
@@ -118,12 +121,12 @@ def page(p, newer, older, parts):
 {top}
 
 <main class="paper" id="main" tabindex="-1">
-<div class="in crumbs"><a href="/#papers">All papers</a><span class="tag">{esc(TOPIC[p['topic']]['title'])}</span><a class="tag" href="#ai-guided">AI-guided</a></div>
+<div class="in crumbs"><a href="/#papers">Frontier research</a><a class="tag" href="/#papers-{p['topic']}">{esc(TOPIC[p['topic']]['title'])}</a><a class="tag" href="#ai-guided">AI-guided</a></div>
 {body_of(p)}
 <section class="end"><div class="in">
 <div class="box"><h2 id="ai-guided">AI-guided</h2><p>{AI_NOTE}</p>
 <p>If this saved you some reading, you can buy me a coffee.</p><a class="cup" href="{COFFEE}" target="_blank" rel="noopener noreferrer">Buy me a coffee</a></div>
-<nav class="more" aria-label="More papers">{more}<p><span>Every paper, by topic</span><a href="/#papers">All papers</a></p></nav>
+<nav class="more" aria-label="More papers">{more}<p><span>Browse by category</span><a href="/#papers">Frontier research</a></p></nav>
 </div></section>
 </main>
 
@@ -174,7 +177,7 @@ def main():
     listing = {"note": AI_NOTE, "topics": TOPICS, "papers": [
         {"slug": p["slug"], "date": p["day"].isoformat(), **{k: p[k] for k in ("title", "headline", "summary", "topic", "arxiv", "minutes")}} for p in papers]}
     (HERE / "papers.js").write_text("/* Written by papers/build.py. Edit papers/src instead. */\nwindow.PAPERS = " + json.dumps(listing, ensure_ascii=False, indent=1) + ";\n", "utf-8")
-    (HERE / "index.html").write_text('<!DOCTYPE html>\n<html lang="en-GB"><head><meta charset="utf-8"><title>Papers | Nick Gardner</title>\n<link rel="canonical" href="' + SITE + '/#papers"><meta http-equiv="refresh" content="0; url=/#papers"></head>\n<body><p><a href="/#papers">All papers</a></p></body></html>\n', "utf-8")
+    (HERE / "index.html").write_text('<!DOCTYPE html>\n<html lang="en-GB"><head><meta charset="utf-8"><title>Frontier research | Nick Gardner</title>\n<link rel="canonical" href="' + SITE + '/#papers"><meta http-equiv="refresh" content="0; url=/#papers"></head>\n<body><p><a href="/#papers">Frontier research</a></p></body></html>\n', "utf-8")
     main_page = ROOT / "index.html"
     text = main_page.read_text("utf-8")
     main_page.write_text(re.sub(r'(papers/papers\.js\?v=)[^"]+', lambda m: m.group(1) + version("papers/papers.js"), text), "utf-8")
