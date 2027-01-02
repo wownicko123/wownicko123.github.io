@@ -43,6 +43,9 @@
     attention: '<path opacity=".55" d="M20 60 220 12M60 60 220 12M100 60 220 12M140 60 220 12"/><path class="g" d="M180 60 220 12"/><circle cx="20" cy="60" r="4"/><circle cx="60" cy="60" r="4"/><circle cx="100" cy="60" r="4"/><circle cx="140" cy="60" r="4"/><circle class="gf" cx="180" cy="60" r="5"/><circle class="gf" cx="220" cy="12" r="6"/>',
     diffusion: '<path opacity=".5" d="M4 40 24 18 44 52 64 26 84 48 104 30 124 44"/><path class="gf" opacity=".16" d="M124 44 236 14v44z"/><path class="g" d="M124 44C160 40 200 34 236 30"/><path opacity=".6" d="M124 44C160 46 200 50 236 52M124 44C160 34 200 24 236 18"/>',
     agent: '<circle cx="120" cy="36" r="26"/><path class="g" d="M120 10a26 26 0 0 1 22.5 13"/><path class="g" d="M146 18l-3.5 6-6-2.5"/><path d="M20 36H94M146 36H220"/><circle class="gf" cx="120" cy="36" r="5"/><circle cx="20" cy="36" r="4"/><circle cx="220" cy="36" r="4"/><path opacity=".6" d="M108 46 116 38 124 42 134 30"/>',
+    classify: '<g opacity=".8"><circle cx="34" cy="20" r="3.5"/><circle cx="62" cy="34" r="3.5"/><circle cx="30" cy="48" r="3.5"/><circle cx="74" cy="14" r="3.5"/><circle cx="88" cy="42" r="3.5"/><circle cx="58" cy="58" r="3.5"/><circle cx="104" cy="22" r="3.5"/></g><path class="g" d="M104 70C112 44 150 40 152 2"/><circle class="gf" cx="176" cy="22" r="3.5"/><circle class="gf" cx="160" cy="50" r="3.5"/><circle class="gf" cx="198" cy="40" r="3.5"/><circle class="gf" cx="212" cy="16" r="3.5"/><circle class="gf" cx="190" cy="60" r="3.5"/><circle class="gf" cx="226" cy="52" r="3.5"/>',
+    layers: '<rect x="14" y="12" width="26" height="48" rx="2"/><rect x="64" y="6" width="26" height="60" rx="2"/><rect class="g" x="114" y="6" width="26" height="60" rx="2"/><rect x="164" y="12" width="26" height="48" rx="2"/><path d="M40 36H64M90 36H114M140 36H164M190 36H222"/><path class="g" d="M27 12C27 -4 177 -4 177 12"/><circle class="gf" cx="226" cy="36" r="4"/>',
+    causal: '<path d="M37 24 101 50M118 20 112 44M195 26 131 50M44 18H108M132 16H190"/><path class="g" d="M116 62C90 74 50 66 34 32"/><circle cx="32" cy="18" r="8"/><circle cx="120" cy="12" r="8"/><circle cx="202" cy="20" r="8"/><circle class="gf" cx="116" cy="54" r="9"/>',
     rag: '<path d="M10 14H150M10 28H130M10 56H120"/><path class="g" stroke-width="5" d="M10 42H140"/><circle class="g" cx="196" cy="34" r="18"/><path class="g" d="M209 47 228 66"/>'
   };
   function glyph(p) {
@@ -173,45 +176,52 @@
     return { el: el, title: "Projects | Nick Gardner" };
   }
 
-  /* ---------- papers: one explained paper a day, grouped by topic ---------- */
+  /* ---------- frontier research: one explained paper a day, filed by category ---------- */
   var PAPERS = window.PAPERS || { note: "", topics: [], papers: [] };
+  var TOPIC_GLYPH = { retrieval: "rag", agents: "agent", "fine-tuning": "tuning", evaluation: "validation", optimisation: "optimiser", "time-series": "forecast", classification: "classify", generative: "diffusion", architectures: "layers", "data-science": "causal", all: "scorecard" };
+  var ALL = { id: "all", title: "Every paper by date", text: "The full collection across all categories, newest first." };
   function paperDate(iso) { var d = iso.split("-"); return Number(d[2]) + " " + ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][d[1] - 1] + " " + d[0]; }
-  function paperTopic(id) { return PAPERS.topics.filter(function (t) { return t.id === id; })[0] || { title: "" }; }
-  function paperCard(p) {
-    return '<a class="writing-card" href="papers/' + esc(p.slug) + '/"><span class="writing-topic">' + esc(p.title) + '</span><h3>' + esc(p.headline) + '</h3><p>' + esc(p.summary) + '</p><span class="writing-date">' + paperDate(p.date) + ' · ' + esc(p.minutes) + ' minute read</span></a>';
+  function paperTopic(id) { return id === "all" ? ALL : PAPERS.topics.filter(function (t) { return t.id === id; })[0]; }
+  function papersIn(id) { return PAPERS.papers.filter(function (p) { return id === "all" || p.topic === id; }); }
+  function paperNote() { return '<p class="paper-note"><b>AI-guided.</b> ' + esc(PAPERS.note) + '</p>'; }
+  function paperRow(p) {
+    return '<li><a class="focus-row" href="papers/' + esc(p.slug) + '/"><span class="focus-title">' + esc(p.title) + '</span><span class="focus-text">' + esc(p.headline) + '. <span class="paper-when">' + esc(paperTopic(p.topic).title) + ', ' + paperDate(p.date) + '</span></span><span class="focus-go">Open paper</span></a></li>';
+  }
+  function paperCard(p, showTopic) {
+    return '<a class="writing-card" href="papers/' + esc(p.slug) + '/"><span class="writing-topic">' + esc(p.title) + '</span><h3>' + esc(p.headline) + '</h3><p>' + esc(p.summary) + '</p><span class="writing-date">' + (showTopic ? esc(paperTopic(p.topic).title) + '<br>' : "") + paperDate(p.date) + ' · ' + esc(p.minutes) + ' minutes · interactive</span></a>';
+  }
+  function topicTile(t) {
+    var list = papersIn(t.id), n = list.length;
+    return '<a class="tile' + (t.id === "all" ? " tile-wide" : "") + (n ? "" : " tile-waiting") + '" href="#papers-' + esc(t.id) + '">' + glyph({ glyph: TOPIC_GLYPH[t.id] }) + '<h2>' + esc(t.title) + '</h2><p>' + esc(t.text) + '</p>' +
+      '<p class="tile-meta"><b>' + (n ? n + (n === 1 ? " paper" : " papers") : "Empty for now") + '</b>' + (n ? '<span>Latest ' + paperDate(list[0].date) + '</span>' : "") + '</p></a>';
   }
   function viewPapers() {
-    var used = PAPERS.topics.filter(function (t) { return PAPERS.papers.some(function (p) { return p.topic === t.id; }); });
-    var count = function (id) { return PAPERS.papers.filter(function (p) { return p.topic === id; }).length; };
-    var chip = function (id, label, n) { return '<li><button type="button" class="chip-btn" data-topic="' + esc(id) + '" aria-pressed="' + (id === "" ? "true" : "false") + '">' + esc(label) + ' (' + n + ')</button></li>'; };
     var el = html(
       '<div class="page wrap">' +
-        '<header class="page-head"><h1>Papers</h1><p class="lede">A new AI or data science paper every day, explained with the maths, the code and where it helps at work.</p>' +
-          '<p class="paper-note"><b>AI-guided.</b> ' + esc(PAPERS.note) + '</p></header>' +
-        (used.length > 1 ? '<ul class="chips paper-topics" aria-label="Show one topic">' + chip("", "All topics", PAPERS.papers.length) + used.map(function (t) { return chip(t.id, t.title, count(t.id)); }).join("") + '</ul>' : "") +
-        (used.length ? "" : '<p class="muted">The first papers are on their way.</p>') +
-        used.map(function (t) {
-          return '<section class="group" data-topic-group="' + esc(t.id) + '"><div class="band-head"><h2 class="section-title">' + esc(t.title) + '</h2><p class="muted small">' + esc(t.text) + '</p></div><div class="writing-grid">' +
-            PAPERS.papers.filter(function (p) { return p.topic === t.id; }).map(paperCard).join("") + '</div></section>';
-        }).join("") +
+        '<header class="page-head"><h1>Frontier research</h1><p class="lede">The purpose of this page is to keep up with the latest research in AI and data science. Every day it adds one new paper as an interactive page, with the maths, the code and something to try.</p>' + paperNote() + '</header>' +
+        (PAPERS.papers.length ? '<section class="group"><div class="band-head"><h2 class="section-title">Latest paper</h2></div><ul class="focus-list">' + paperRow(PAPERS.papers[0]) + '</ul></section>' : "") +
+        '<section class="group"><div class="band-head"><h2 class="section-title">Categories</h2><p class="muted small">Choose one to see its papers</p></div><div class="tiles">' + PAPERS.topics.concat([ALL]).map(topicTile).join("") + '</div></section>' +
       '</div>'
     );
-    el.addEventListener("click", function (e) {
-      var b = e.target.closest && e.target.closest("[data-topic]");
-      if (!b) return;
-      var id = b.getAttribute("data-topic");
-      Array.prototype.forEach.call(el.querySelectorAll("[data-topic]"), function (x) { x.setAttribute("aria-pressed", String(x === b)); });
-      Array.prototype.forEach.call(el.querySelectorAll("[data-topic-group]"), function (s) { s.hidden = id !== "" && s.getAttribute("data-topic-group") !== id; });
-    });
-    return { el: el, title: "Papers | Nick Gardner" };
+    return { el: el, title: "Frontier research | Nick Gardner" };
+  }
+  function viewPaperTopic(id) {
+    var t = paperTopic(id), list = papersIn(id);
+    var el = html(
+      '<div class="page wrap">' +
+        '<a class="back" href="#papers">All categories</a>' +
+        '<header class="page-head"><h1>' + esc(t.title) + '</h1><p class="lede">' + esc(t.text) + '</p>' + paperNote() + '</header>' +
+        (list.length ? '<div class="writing-grid paper-grid">' + list.map(function (p) { return paperCard(p, id === "all"); }).join("") + '</div>' :
+          '<p class="muted">No papers here yet. The category changes from day to day, so the first one is on its way.</p>') +
+      '</div>'
+    );
+    return { el: el, title: t.title + " | Frontier research | Nick Gardner" };
   }
   function papersBand() {
     if (!PAPERS.papers.length) return "";
-    return '<section class="band wrap"><div class="band-head"><h2 class="section-title">Paper of the day</h2><a class="link" href="#papers">All papers</a></div>' +
-      '<p class="paper-note"><b>AI-guided.</b> ' + esc(PAPERS.note) + '</p>' +
-      '<ul class="focus-list">' + PAPERS.papers.slice(0, 3).map(function (p) {
-        return '<li><a class="focus-row" href="papers/' + esc(p.slug) + '/"><span class="focus-title">' + esc(p.title) + '</span><span class="focus-text">' + esc(p.headline) + '. <span class="paper-when">' + esc(paperTopic(p.topic).title) + ', ' + paperDate(p.date) + '</span></span><span class="focus-go">Read it</span></a></li>';
-      }).join("") + '</ul></section>';
+    return '<section class="band wrap"><div class="band-head"><h2 class="section-title">Frontier research</h2><a class="link" href="#papers">All categories</a></div>' +
+      '<p class="paper-intro">Keeping up with the latest research in AI and data science: one new paper a day, as an interactive page.</p>' + paperNote() +
+      '<ul class="focus-list">' + PAPERS.papers.slice(0, 3).map(paperRow).join("") + '</ul></section>';
   }
 
   function sectionsHtml(list) {
@@ -444,19 +454,25 @@
   }
 
   /* ---------- routing ---------- */
-  var routes = { home: viewHome, about: viewAbout, career: viewCareer, projects: viewProjects, papers: viewPapers, markets: viewMarkets, macro: viewMacro, desk: viewDesk, agent: viewAgent, ops: viewOps, leadership: viewLeadership, contact: viewContact };
-  var ORDER = ["home", "about", "career", "projects", "papers", "markets", "macro", "ops", "leadership", "contact"];
+  var routes = { home: viewHome, about: viewAbout, career: viewCareer, projects: viewProjects, markets: viewMarkets, macro: viewMacro, desk: viewDesk, agent: viewAgent, ops: viewOps, leadership: viewLeadership, contact: viewContact, papers: viewPapers };
+  var ORDER = ["home", "about", "career", "projects", "markets", "macro", "ops", "leadership", "contact", "papers"];
   var NAV_FOR = { agent: "markets", desk: "markets" };
   var WALL = { home: 0, markets: 0.5, macro: 0.5, agent: 0.5, desk: 0.45 };
   var state = { route: null };
   var heroTitle = null;
 
-  function known(r) { return !!routes[r] || (r.indexOf("project-") === 0 && !!project(r.slice(8))); }
+  function isTopic(r) { return r.indexOf("papers-") === 0 && !!paperTopic(r.slice(7)); }
+  function known(r) { return !!routes[r] || isTopic(r) || (r.indexOf("project-") === 0 && !!project(r.slice(8))); }
   function fromHash() {
     var r = "";
     try { r = decodeURIComponent(window.location.hash.replace(/^#/, "")); } catch (e) {}
     if (r === "project-economics") r = "project-scenarios";                     // the project's earlier address
     return r;
+  }
+  /* The menu scrolls sideways on narrow screens: bring the current item into view. */
+  function showCurrent() {
+    var nav = document.querySelector(".nav"), a = nav && nav.querySelector("[aria-current]");
+    if (a) nav.scrollLeft += a.getBoundingClientRect().right - nav.getBoundingClientRect().right + 40;
   }
   function go(route, first) {
     if (!known(route)) route = "home";
@@ -484,15 +500,16 @@
     window.Lab.cleanup();
     [window.DigitLab, window.ForecastFrontier, window.VisionFrontier, window.OfficialForecast, window.DecisionLab, window.DrivingLab, window.ForecastWalkthrough, window.DemoPlayback, window.TimelinePlayer, window.YieldExplorer, window.RetrievalWalkthrough, window.DeskResearch, window.DeskWinners, window.RealDrivingLab, window.ForecastComparison, window.ScenarioPlayer, window.GuidedTour, window.ConceptExplainer].forEach(function (module) { if (module && module.cleanup) module.cleanup(); });
     closeSkill();
-    var v = routes[route] ? routes[route]() : viewProject(route.slice(8));
+    var v = routes[route] ? routes[route]() : isTopic(route) ? viewPaperTopic(route.slice(7)) : viewProject(route.slice(8));
     main.textContent = "";
     main.appendChild(v.el);
     heroTitle = v.el.querySelector("#heroTitle");
     document.title = v.title;
-    var navKey = route.indexOf("project-") === 0 ? "projects" : (NAV_FOR[route] || route);
+    var navKey = route.indexOf("project-") === 0 ? "projects" : isTopic(route) ? "papers" : (NAV_FOR[route] || route);
     Array.prototype.forEach.call(document.querySelectorAll(".nav a"), function (a) {
       if (a.getAttribute("data-route") === navKey) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
+    showCurrent();
     par.routeTarget = Math.max(0, ORDER.indexOf(navKey)) / (ORDER.length - 1);
     par.dimBase = route === "home" ? 0.3 : 0.62;
     par.wallBase = WALL[route] != null ? WALL[route] : 0.6;

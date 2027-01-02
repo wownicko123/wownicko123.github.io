@@ -103,6 +103,7 @@ main:focus { outline: none; }
   position: relative; padding: 10px 0; text-decoration: none; white-space: nowrap;
   color: var(--haze); font-size: 0.9375rem; font-weight: 500; transition: color 0.2s;
 }
+@media (min-width: 1101px) { .nav { gap: 15px; } .nav a { font-size: 0.875rem; } }
 .nav a:hover { color: var(--ice); }
 .nav a[aria-current="page"] { color: var(--ice); }
 .nav a[aria-current="page"]::after {
