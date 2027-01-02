@@ -29,13 +29,51 @@
   .hero { background: var(--strip); color: var(--hi); padding-block: 30px 40px; }
   .hero .in { display: grid; gap: 30px; align-items: center; }
   .hero .meta { display: block; font-size: 14px; opacity: .92; margin-bottom: 14px; }
-  .hero h1 + p { margin-top: 18px; font-size: 18px; line-height: 1.5; }
   .hero .q { font-weight: 600; margin-bottom: 12px; line-height: 1.35; }
   .hero .note { color: inherit; opacity: .9; margin-top: 12px; }
   .sw { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .sw button { padding-inline: 8px; }
   .sw2, .pre { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
   .pre button, .cp { font-size: 14px; padding-inline: 12px; }
+
+  /* credit and summarised extract: every page starts with these */
+  .credit { margin-top: 16px; font-size: 16px; line-height: 1.5; opacity: .95; }
+  .credit b { display: block; }
+  /* executive summary: a simple diagram, the summarised extract, then the benefits */
+  .brief { margin: 0; }
+  .brief figcaption { margin-bottom: 10px; font-weight: 600; }
+  .brief .lane { margin: 0 0 8px; color: inherit; opacity: .92; }
+  .brief .row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+  .brief .row + .lane { margin-top: 20px; }
+  .brief .row div { position: relative; display: grid; align-content: center; min-height: 92px; padding: 10px; text-align: center; font-size: 14.5px; font-weight: 600; line-height: 1.3; background: var(--card); border: 1.5px solid var(--bline); border-radius: var(--round); }
+  .brief .row div + div::before { content: ""; position: absolute; left: -21px; top: 50%; width: 15px; height: 2px; margin-top: -1px; background: var(--hi); }
+  .brief .row div + div::after { content: ""; position: absolute; left: -13px; top: 50%; width: 7px; height: 7px; margin-top: -4.5px; border: solid var(--hi); border-width: 2px 2px 0 0; transform: rotate(45deg); }
+  .brief .big { font: 600 24px/1.2 var(--text); display: block; }
+  .brief .row.best div:last-child { background: var(--warm); border-color: var(--warm); color: #0c1020; }
+  .tldr { display: grid; gap: 18px; }
+  .tldr h2 + * { margin-top: -4px; }
+  .extract { display: grid; gap: 14px 28px; }
+  .extract dt { font-weight: 600; color: var(--warm); }
+  .extract dd { margin-top: 2px; font-size: 16px; line-height: 1.5; }
+  .gains { display: grid; gap: 12px; max-width: none; margin: 0; padding: 0; list-style: none; }
+  .gains li { margin: 0; padding: 16px 18px; background: var(--card); border: 1px solid var(--bline); border-radius: var(--round); font-size: 15px; line-height: 1.5; }
+  .gains b { display: block; }
+  .gains strong { display: block; margin: 4px 0; font: var(--h3); font-size: 21px; color: var(--warm); }
+
+  /* architecture diagrams: boxes in order, across on wide screens and down on phones */
+  .arch { margin: 28px 0 0; }
+  .arch figcaption { font: var(--h3); margin-bottom: 12px; }
+  .lane { margin: 0 0 10px; font-size: 14px; font-weight: 600; color: var(--mute); }
+  .flow { display: flex; flex-direction: column; gap: 26px; }
+  .flow + .lane { margin-top: 26px; }
+  .node { position: relative; flex: none; display: block; min-height: 44px; padding: 12px 14px; text-align: left; line-height: 1.35; background: var(--card); border: 1.5px solid var(--bline); }
+  .node small { display: block; margin-top: 4px; font-weight: 400; font-size: 13.5px; line-height: 1.4; }
+  .node.key { border-color: var(--ai); border-width: 2.5px; }
+  .node.data { border-style: dashed; }
+  .node:not(:first-child)::before { content: ""; position: absolute; left: 50%; top: -24px; width: 2px; height: 15px; margin-left: -1px; background: var(--mute); }
+  .node:not(:first-child)::after { content: ""; position: absolute; left: 50%; top: -12px; width: 8px; height: 8px; margin-left: -4px; border: solid var(--mute); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .back-to { margin-top: 12px; padding: 10px 14px; max-width: none; border: 2px solid var(--mute); border-top: 0; border-radius: 0 0 10px 10px; font-size: 14.5px; text-align: center; }
+  .arch output { display: block; min-height: 4.6em; margin-top: 16px; padding: 14px 16px; border-radius: var(--round); background: var(--code); font-size: 15px; line-height: 1.5; }
 
   /* section links */
   .navw { border-block: 1px solid var(--line); background: var(--zone); }
@@ -65,6 +103,14 @@
   .eq em { font-style: normal; color: var(--ai); }
   .eqs { display: grid; gap: 14px; } .eqs .scroll { padding: 4px 0; }
   math { font-size: 1.18em; }
+  .read { font-weight: 500; }
+  .read b { color: var(--ai); }
+  .sym { display: grid; grid-template-columns: auto 1fr; gap: 7px 14px; padding: 14px 16px; border-radius: var(--round); background: var(--code); font-size: 15px; line-height: 1.45; }
+  .sym dt { min-width: 2.6em; font: italic 500 16px/1.4 Georgia, "Times New Roman", serif; }
+  .sym sub { font-size: 11px; font-style: normal; line-height: 1; }
+  .gloss { display: grid; gap: 18px 40px; margin-top: 24px; }
+  .gloss dt { font-weight: 600; }
+  .gloss dd { margin-top: 2px; font-size: 15.5px; line-height: 1.5; color: var(--mute); }
   table { width: 100%; max-width: 520px; border-collapse: collapse; font-size: 15px; }
   th, td { text-align: right; padding: 10px 0 10px 12px; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
   th { border: 0; font-weight: 500; font-size: 14px; color: var(--mute); }
@@ -102,7 +148,16 @@
     .fig { grid-template-columns: 5fr 7fr; gap: 52px; align-items: center; }
     .case { grid-template-columns: repeat(3, 1fr); }
     .set { grid-template-columns: 1fr 1fr; column-gap: 52px; }
+    .gloss { grid-template-columns: repeat(3, 1fr); }
+    .tldr { grid-column: 1 / -1; }
+    .extract { grid-template-columns: repeat(4, 1fr); }
+    .gains { grid-auto-flow: column; grid-auto-columns: 1fr; }
+    .flow { flex-direction: row; gap: 30px; } .node { flex: 1 1 0; }
+    .node:not(:first-child)::before { left: -27px; top: 50%; width: 18px; height: 2px; margin: -1px 0 0; }
+    .node:not(:first-child)::after { left: -16px; top: 50%; margin: -5px 0 0; transform: rotate(-45deg); }
+    .arch output { min-height: 3.4em; }
   }
+  @media (min-width: 560px) and (max-width: 859px) { .extract, .gains { grid-template-columns: 1fr 1fr; } }
   @media (max-width: 480px) { .r { grid-template-columns: 1fr; gap: 3px; } }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

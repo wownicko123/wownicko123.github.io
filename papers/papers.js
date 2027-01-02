@@ -58,21 +58,35 @@ window.PAPERS = {
    "slug": "2027-01-01-gainrank",
    "date": "2027-01-01",
    "title": "GainRank",
+   "paper_title": "GainRank: Marginal-Gain Reranking for Deep-Research Agents",
+   "authors": [
+    "Haodong Chen",
+    "Shuai Wang",
+    "Shengyao Zhuang",
+    "Guido Zuccon",
+    "Teerapong Leelanupab"
+   ],
    "headline": "Search agents do better when the reranker knows what they have already read",
    "summary": "A 0.6B reranker that scores what a page would add, not just how well it matches, lifted a research agent from 41.7% to 58.8% on hard questions.",
    "topic": "retrieval",
    "arxiv": "2612.49492",
-   "minutes": 9
+   "minutes": 11
   },
   {
    "slug": "2027-01-01-causalmix",
    "date": "2027-01-01",
    "title": "CausalMix",
+   "paper_title": "CausalMix: Benchmarking Hybrid Causal Discovery with Language Models",
+   "authors": [
+    "Yuen Chen",
+    "Hari Sundaram",
+    "Han Zhao"
+   ],
    "headline": "Good column names help AI find causes, until the world changes",
    "summary": "Seven language models were asked to draw cause-and-effect graphs. The best beat classical methods on small problems, then found only about half the new causes once the system was rewired.",
    "topic": "data-science",
    "arxiv": "2612.47348",
-   "minutes": 6
+   "minutes": 9
   }
  ]
 };

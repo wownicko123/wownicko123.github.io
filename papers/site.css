@@ -7,7 +7,7 @@
 html { scroll-padding-top: 84px; }
 .paper {
   --ink: #e4e8ff; --hi: #f1f3ff; --mute: #a3abcd; --line: rgba(160, 175, 255, .2); --bline: rgba(160, 175, 255, .42);
-  --zone: rgba(8, 11, 24, .74); --code: rgba(4, 5, 11, .72); --strip: transparent; --bg: #080b18;
+  --zone: rgba(8, 11, 24, .74); --code: rgba(4, 5, 11, .72); --strip: rgba(4, 5, 11, .62); --card: rgba(8, 11, 24, .82); --bg: #080b18;
   --ai: #7d92ff; --old: #d95926; --grey: #7c86ab; --warm: #d9b25f; --press: #d9b25f; --pressink: #04050b;
   --round: 2px; --pad: clamp(20px, 5vw, 64px);
   --text: "Instrument Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -28,6 +28,7 @@ html { scroll-padding-top: 84px; }
 .paper .crumbs a { color: var(--ink); text-decoration-color: var(--warm); }
 .paper .tag { padding: 3px 10px; border: 1px solid var(--line); color: var(--warm); background: rgba(217, 178, 95, .08); font-size: 13px; }
 .paper .end { padding-block: 44px 80px; }
+.paper .end .box + .box { margin-top: 20px; }
 .paper .end .box { display: grid; gap: 14px; padding: 26px; border: 1px solid rgba(217, 178, 95, .5); background: var(--zone); }
 .paper .cup { display: inline-flex; align-items: center; justify-self: start; min-height: 46px; padding: 0 20px; background: var(--warm); color: #04050b; font-weight: 600; text-decoration: none; border-radius: 2px; }
 .paper .cup:hover { background: #f0cb7c; }

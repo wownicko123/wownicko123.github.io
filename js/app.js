@@ -183,12 +183,13 @@
   function paperDate(iso) { var d = iso.split("-"); return Number(d[2]) + " " + ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][d[1] - 1] + " " + d[0]; }
   function paperTopic(id) { return id === "all" ? ALL : PAPERS.topics.filter(function (t) { return t.id === id; })[0]; }
   function papersIn(id) { return PAPERS.papers.filter(function (p) { return id === "all" || p.topic === id; }); }
+  function paperBy(p) { var a = p.authors || [], n = a.length; return !n ? "" : a[0] + (n === 1 ? "" : n === 2 ? " and " + a[1] : " and " + (n - 1) + " others"); }
   function paperNote() { return '<p class="paper-note"><b>AI-guided.</b> ' + esc(PAPERS.note) + '</p>'; }
   function paperRow(p) {
-    return '<li><a class="focus-row" href="papers/' + esc(p.slug) + '/"><span class="focus-title">' + esc(p.title) + '</span><span class="focus-text">' + esc(p.headline) + '. <span class="paper-when">' + esc(paperTopic(p.topic).title) + ', ' + paperDate(p.date) + '</span></span><span class="focus-go">Open paper</span></a></li>';
+    return '<li><a class="focus-row" href="papers/' + esc(p.slug) + '/"><span class="focus-title">' + esc(p.title) + '</span><span class="focus-text">' + esc(p.headline) + '. <span class="paper-when">Research by ' + esc(paperBy(p)) + '<br>' + esc(paperTopic(p.topic).title) + ', ' + paperDate(p.date) + '</span></span><span class="focus-go">Open paper</span></a></li>';
   }
   function paperCard(p, showTopic) {
-    return '<a class="writing-card" href="papers/' + esc(p.slug) + '/"><span class="writing-topic">' + esc(p.title) + '</span><h3>' + esc(p.headline) + '</h3><p>' + esc(p.summary) + '</p><span class="writing-date">' + (showTopic ? esc(paperTopic(p.topic).title) + '<br>' : "") + paperDate(p.date) + ' · ' + esc(p.minutes) + ' minutes · interactive</span></a>';
+    return '<a class="writing-card" href="papers/' + esc(p.slug) + '/"><span class="writing-topic">' + esc(p.title) + '</span><h3>' + esc(p.headline) + '</h3><p>' + esc(p.summary) + '</p><span class="writing-date">Research by ' + esc(paperBy(p)) + '<br>' + (showTopic ? esc(paperTopic(p.topic).title) + '<br>' : "") + paperDate(p.date) + ' · ' + esc(p.minutes) + ' minutes · interactive</span></a>';
   }
   function topicTile(t) {
     var list = papersIn(t.id), n = list.length;

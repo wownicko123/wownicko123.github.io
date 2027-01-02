@@ -1,12 +1,19 @@
 <!--meta
 {
  "title": "CausalMix",
+ "paper_title": "CausalMix: Benchmarking Hybrid Causal Discovery with Language Models",
+ "authors": [
+  "Yuen Chen",
+  "Hari Sundaram",
+  "Han Zhao"
+ ],
+ "institutions": "University of Illinois Urbana-Champaign",
  "headline": "Good column names help AI find causes, until the world changes",
  "summary": "Seven language models were asked to draw cause-and-effect graphs. The best beat classical methods on small problems, then found only about half the new causes once the system was rewired.",
  "topic": "data-science",
  "arxiv": "2612.47348",
  "status": "preprint, posted 29 December 2026",
- "minutes": 6
+ "minutes": 9
 }
 -->
 <style>
@@ -34,8 +41,18 @@
 <div>
 <div class="meta">@@META@@</div>
 <h1>Good column names help AI find causes, until the world changes</h1>
-<p>Researchers gave seven language models variable names, data, or both, and asked them to draw the causal graph. The best one beat classical methods on small problems. Then they rewired the system, kept the names, and warned it that names could mislead. It still found only about half of the new causes.</p>
+@@CREDIT@@
 </div>
+<figure class="brief"><figcaption>Familiar names help, until the system changes</figcaption><p class="lane">While the names are true</p><div class="row"><div>Clear names and data</div><div>AI draws the causes</div><div><span class="big">89.3%</span>score on small systems</div></div><p class="lane">After the system changes</p><div class="row best"><div>Same names, new data</div><div>AI draws the causes</div><div><span class="big">52.1%</span>of new causes found</div></div></figure>
+<div class="tldr"><h2>TL;DR</h2>
+<dl class="extract"><div><dt>Problem</dt><dd>Language models can guess cause and effect from variable names alone. That makes it hard to tell whether they use the data or recite what they already know.</dd></div><div><dt>Idea</dt><dd>Give models names, data or both for 31 systems where the answer is known. Then rewire five of them, keep every name, and see who notices.</dd></div><div><dt>Result</dt><dd>On systems under 20 variables the best model beat classical methods, 89.3% against 70.8%. After the rewiring it found only 52.1% of the new links, despite a warning that names could mislead.</dd></div><div><dt>Watch out</dt><dd>On all five rewired systems, a method that uses only data scored higher than the language models.</dd></div></dl>
+<h3>The benefits</h3><ul class="gains"><li><b>A strong first draft</b><strong>89.3% against 70.8%</strong>The best model against the best classical method, on systems with under 20 variables.</li><li><b>Value from clear naming</b><strong>72.4% to 83.8%</strong>Real names on top of the data made the best model more accurate, as long as the names were still true.</li><li><b>Small experiments pay off</b><strong>49.1% to 73.9%</strong>Adding 32 forced samples per variable helped it point causes the right way, with names hidden.</li><li><b>A check for stale assumptions</b><strong>52.1% to 64.5%</strong>Hiding the names found more of the new links, at the price of more false ones.</li></ul></div>
+</div></header>
+
+<div class="navw"><nav class="in scroll nav"><a href="#see">See it work</a><a href="#how">How it worked</a><a href="#architecture">Architecture</a><a href="#results">Results</a><a href="#maths">Maths</a><a href="#demo">Try it</a><a href="#work">At work</a><a href="#recipe">Recipe</a><a href="#words">Plain words</a><a href="#limits">Limits</a></nav></div>
+
+<section class="hero" id="see"><div class="in">
+<div><h2>See it work</h2><p style="margin-top:14px">The names on this shop graph never change, but one cause does. Switch between the two and watch what the best model keeps, drops and finds.</p></div>
 <div>
 <div class="sw"><button id="b0" aria-pressed="true">Before the change</button><button id="b1" aria-pressed="false">After the change</button></div>
 <svg id="g" viewBox="0 0 360 262" role="img" aria-label="Example causal graph. Before the change, discount drives repeat orders. After it, fast delivery does.">
@@ -53,9 +70,7 @@
 <div class="m w"><span>New links the AI draws</span><b id="v1">0.0%</b><i><s id="s1" style="width:0%"></s></i></div>
 <p class="note">Percentages are the paper's averages for GPT-6-Astra over five edited graphs. The shop graph is an illustration, not one of theirs.</p>
 </div>
-</div></header>
-
-<div class="navw"><nav class="in scroll nav"><a href="#how">How it worked</a><a href="#results">Results</a><a href="#demo">Try it</a><a href="#work">At work</a><a href="#recipe">Recipe</a><a href="#limits">Limits</a></nav></div>
+</div></section>
 
 <section id="how"><div class="in">
 <h2>They tested names and data separately, then set them against each other</h2>
@@ -67,11 +82,30 @@
 <p class="note" style="margin-top:26px">The score is directed-edge F1. 100% means every arrow is there, points the right way, and nothing extra was drawn.</p>
 </div></section>
 
+<section id="architecture"><div class="in">
+<h2>The architecture: one known answer, several kinds of evidence</h2>
+<p>Because the true graph is known, every prediction can be marked. Select any box to see what goes in and what comes out.</p>
+<figure class="arch"><figcaption>How the benchmark is built</figcaption>
+<div class="flow"><button class="node data" aria-pressed="false" data-i="Public causal graphs, each with the rules that generate its data. For five of them there is also a rewired copy, with about 10% of the arrows changed.">Known graph<small>31 graphs, 5 to 1,041 variables</small></button><button class="node" aria-pressed="false" data-i="In: a graph. Out: up to 500 rows of watched data, and up to 32 rows for each variable where that variable is forced to a value.">Simulator<small>Watched and forced samples</small></button><button class="node key" aria-pressed="false" data-i="In: names and samples. Out: a prompt with real or hidden names, and with or without the data. Changing one at a time shows what each source is worth.">Evidence mixer<small>Names, data or both</small></button><button class="node" aria-pressed="false" data-i="In: the prompt. Out: a list of arrows. It never sees the true graph, or whether the system has been rewired.">Language model<small>Draws the arrows</small></button><button class="node" aria-pressed="false" data-i="In: predicted arrows and the true ones. Out: directed-edge F1, plus separate scores for arrows that were added or removed.">Scorer<small>Compare with the true graph</small></button></div>
+<output aria-live="polite"></output></figure>
+<figure class="arch"><figcaption>The hybrid version: a classical method goes first</figcaption>
+<div class="flow"><button class="node data" aria-pressed="false" data-i="The variable names, their descriptions and the samples.">Names and data<small>Same evidence as before</small></button><button class="node" aria-pressed="false" data-i="In: the data only. Out: a starting graph. Across the 31 graphs this draft averaged 53.9% by itself.">Hill climbing<small>A classical first draft</small></button><button class="node key" aria-pressed="false" data-i="In: the draft, the names and the data. Out: the draft with arrows added, removed or kept.">Language model<small>Revises the draft</small></button><button class="node" aria-pressed="false" data-i="Up from 62.6% when the same model worked without a draft. GPT-6-Luna rose from 27.3% to 50.2%, which is still below the draft it was given.">Revised graph<small>69.1% for GPT-6-Astra</small></button></div>
+<output aria-live="polite"></output></figure>
+</div></section>
+
 <section id="results" class="zone"><div class="in">
 <h2>Three results worth remembering</h2>
 <div class="fig"><div><h3>Names and data each carry part of the answer</h3><p>On five graphs, GPT-6-Astra did well with either source and best with both. With neither, it scored zero, which is what you would hope.</p></div><div id="c1"></div></div>
 <div class="fig"><div><h3>It wins small and loses large</h3><p>Under 20 variables it is clearly ahead. By 100 or more, the full table does not fit in the prompt for 10 of the 11 graphs, so the model sees less data, and a simple hill-climbing search does better.</p></div><div id="c2"></div></div>
 <div class="fig"><div><h3>After the rewiring, a classical method won every time</h3><p>Statistical methods never read the names, so they had nothing to unlearn. On each of the five edited graphs, at least one beat the language model.</p></div><div id="c3"></div></div>
+</div></section>
+
+<section id="maths"><div class="in">
+<h2>The maths, with every symbol explained</h2>
+<p>No maths background is needed. Each step gives the idea in words, then the formula, then what each symbol means.</p>
+<div class="fig"><div><h3>The score: how close is the drawing to the truth?</h3><p>A model can go wrong in two ways. It can miss an arrow that is there, or draw one that isn't. An arrow pointing the wrong way counts as both. The F1 score rolls these into one number from 0% to 100%.</p></div><div class="eqs"><div class="scroll"><math display="block"><msub><mi>F</mi><mn>1</mn></msub><mo>=</mo><mfrac><mrow><mn>2</mn><mi>C</mi></mrow><mrow><mn>2</mn><mi>C</mi><mo>+</mo><mi>M</mi><mo>+</mo><mi>X</mi></mrow></mfrac></math></div><p class="read"><b>In words:</b> correct arrows count double, and every missed or extra arrow pulls the score down.</p><dl class="sym"><dt>F<sub> 1</sub></dt><dd>the score. 100% means every arrow is right, with none missing and none extra</dd><dt>C</dt><dd>how many arrows are correct, including their direction</dd><dt>M</dt><dd>how many true arrows were missed</dd><dt>X</dt><dd>how many extra arrows were drawn that are not there</dd></dl><div class="ctl"><label for="fc">Correct <span id="lfc"></span></label><input type="range" id="fc" min="0" max="10" value="7"><label for="fm">Missed <span id="lfm"></span></label><input type="range" id="fm" min="0" max="10" value="3"><label for="fx">Extra <span id="lfx"></span></label><input type="range" id="fx" min="0" max="10" value="1"><div class="big" id="fv" aria-live="polite"></div></div></div></div>
+<div class="fig"><div><h3>Correlation cannot see direction</h3><p>Correlation measures how closely two things move together, from −1 to 1. Swap the two and the answer is the same, so it can never say which one causes the other.</p></div><div class="eqs"><div class="scroll"><math display="block"><mtext>corr</mtext><mo>(</mo><mi>A</mi><mo>,</mo><mi>S</mi><mo>)</mo><mo>=</mo><mtext>corr</mtext><mo>(</mo><mi>S</mi><mo>,</mo><mi>A</mi><mo>)</mo></math></div><p class="read"><b>In words:</b> ads match sales exactly as well as sales match ads.</p><dl class="sym"><dt>corr</dt><dd>correlation: 1 means they rise and fall together, 0 means no straight-line link, −1 means they move in opposite directions</dd><dt>A</dt><dd>ad spend</dd><dt>S</dt><dd>sales</dd></dl></div></div>
+<div class="fig"><div><h3>Forcing a change is a different question</h3><p>Seeing high ad spend is not the same as setting it. When finance sets the budget from sales, high spend is a sign of good sales. Raising it by hand changes nothing. Statisticians write "do" for the second case.</p></div><div class="eqs"><div class="scroll"><math display="block"><mi>P</mi><mo>(</mo><mi>S</mi><mo>∣</mo><mi>A</mi><mo>)</mo><mo>≠</mo><mi>P</mi><mo>(</mo><mi>S</mi><mo>∣</mo><mtext>do</mtext><mo>(</mo><mi>A</mi><mo>)</mo><mo>)</mo></math></div><p class="read"><b>In words:</b> the sales you expect when you see this ad spend can differ from the sales you get when you set it yourself.</p><dl class="sym"><dt>P</dt><dd>the probability, or chance, of something</dd><dt>∣</dt><dd>"given", or "when we know"</dd><dt>do</dt><dd>set it by force, and ignore whatever normally decides it</dd><dt>≠</dt><dd>is not always equal to</dd></dl></div></div>
 </div></section>
 
 <section id="demo"><div class="in">
@@ -127,6 +161,11 @@ for name, a in [("A: ads drive sales", True),
 <p style="margin-top:20px">Masking has a price. In the paper it raised the share of new links found from 52.1% to 64.5%, but false links went from 3.6 to 8.1 per answer. The paper tested masking, not this whole recipe, so treat it as a starting point.</p>
 </div></section>
 
+<section id="words"><div class="in">
+<h2>Every term in plain words</h2>
+<dl class="gloss"><div><dt>Causal graph</dt><dd>A drawing with an arrow from each cause to its effect.</dd></div><div><dt>Variable</dt><dd>Anything that can be measured and can change, such as price or sales. Usually one column in a table.</dd></div><div><dt>Correlation</dt><dd>How closely two things move together. It says nothing about which one is the cause.</dd></div><div><dt>Intervention</dt><dd>Setting one variable by force to see what else moves, as in an experiment or an A/B test.</dd></div><div><dt>F1 score</dt><dd>One number from 0% to 100% that falls when true arrows are missed or false ones are added.</dd></div><div><dt>Classical or data-only method</dt><dd>A statistical program that looks at the numbers alone and never reads the column names.</dd></div><div><dt>Hill climbing</dt><dd>Start with no arrows, make the change that helps most, and repeat until nothing helps.</dd></div><div><dt>BIC</dt><dd>A score used with hill climbing. It rewards fitting the data and takes points off for needless arrows.</dd></div><div><dt>GIES</dt><dd>A classical method that searches for a graph fitting both watched and forced data.</dd></div><div><dt>Context window</dt><dd>The most text a language model can take in at once.</dd></div><div><dt>Open-weight model</dt><dd>A model whose inner numbers are published, so anyone can run it.</dd></div><div><dt>Randomise</dt><dd>Choose values by chance, so that nothing hidden can be steering them.</dd></div></dl>
+</div></section>
+
 <section id="limits" class="zone"><div class="in">
 <h2>How far to trust it</h2>
 <ul><li>It is a preprint and has not been peer reviewed.</li><li>Only two proprietary models were tested, both from OpenAI. The best open-weight model averaged 14.0% across all 31 graphs, partly because many answers broke the required format.</li><li>The main benchmark used one dataset per graph, and the rewiring test covered five graphs.</li><li>The graphs are public, so models may have seen them in training. That would flatter the names-only scores.</li><li>The data is simulated with no hidden common causes. Real business data usually has some.</li></ul>
@@ -159,5 +198,7 @@ const show=f=>{pick(['w0','w1'],f);[0,1].forEach(w=>{const d=pts(w,f);$('p'+w).q
 $('say').textContent=f?'Only the left world still responds. On the right, moving ad spend does nothing to sales.':'The two clouds look alike. No amount of watching will tell you which world you are in.'};
 $('w0').onclick=()=>show(0);$('w1').onclick=()=>show(1);show(0);
 document.querySelectorAll('.cp').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText($(b.dataset.for).textContent);b.textContent='Copied'}catch{b.textContent='Select the code to copy it'}});
+document.querySelectorAll('.arch').forEach(a=>{const o=a.querySelector('output'),n=[...a.querySelectorAll('.node')],pick=x=>{n.forEach(y=>y.setAttribute('aria-pressed',y===x));o.textContent=x.dataset.i};n.forEach(x=>x.onclick=()=>pick(x));pick(n.find(x=>x.classList.contains('key'))||n[0])});
+const f1=()=>{const [c,m,x]=['fc','fm','fx'].map(k=>{$('l'+k).textContent=$(k).value;return +$(k).value});$('fv').textContent='F1 '+(c?Math.round(200*c/(2*c+m+x)):0)+'%'};['fc','fm','fx'].forEach(k=>$(k).oninput=f1);f1();
 }
 </script>
