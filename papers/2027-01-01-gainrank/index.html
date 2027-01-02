@@ -101,7 +101,7 @@
 <h3>The benefits</h3><ul class="gains"><li><b>Better answers</b><strong>41.7% to 58.8%</strong>Compared with no reranking, using the same agent and the same search engine.</li><li><b>Lower running cost</b><strong>About 21% fewer tokens</strong>Runs were shorter too, at 57.7 steps on average, down from 68.9. This leaves out the cost of the reranker itself.</li><li><b>Smaller models go further</b><strong>30.5% beats 22.4%</strong>A 4B agent with GainRank beat a 27B agent from the same family with no reranking.</li><li><b>Easy to add</b><strong>One part changes</strong>The search engine, its index and the agent all stay as they are.</li></ul></div>
 </div></header>
 
-<div class="navw"><nav class="in scroll nav" aria-label="Sections"><a href="#see">See it work</a><a href="#how">How it works</a><a href="#architecture">Architecture</a><a href="#results">Results</a><a href="#maths">Maths</a><a href="#demo">Try it</a><a href="#build">Build it</a><a href="#work">At work</a><a href="#recipe">Recipe</a><a href="#words">Plain words</a><a href="#limits">Limits</a></nav></div>
+<div class="navw"><nav class="in scroll nav" aria-label="Sections"><a href="#see">See it work</a><a href="#how">How it works</a><a href="#architecture">Architecture</a><a href="#results">Results</a><a href="#maths">Maths</a><a href="#demo">Try it</a><a href="#build">Build it</a><a href="#work">At work</a><a href="#recipe">Recipe</a><a href="#words">Glossary</a><a href="#limits">Limits</a></nav></div>
 
 <section class="hero" id="see"><div class="in">
 <div><h2>See it work</h2><p style="margin-top:14px">Here an agent has to find four facts. Read a few pages with each ranking and watch how quickly it finds them.</p></div>
@@ -148,8 +148,7 @@
 </div></section>
 
 <section id="maths"><div class="in">
-<h2>The maths, with every symbol explained</h2>
-<p>No maths background is needed. Each step gives the idea in words, then the formula, then what each symbol means.</p>
+<h2>The maths</h2>
 <div class="fig"><div><h3>The label comes from two probabilities</h3><p>The large judge answers each question with one word, yes or no. Behind each word is a raw score, and comparing the two gives a probability: a chance between 0 and 1. With nothing read yet, coverage is zero and gain is plain relevance.</p></div><div class="eqs">
 <div class="scroll"><math display="block"><mi>g</mi><mo>=</mo><msub><mi>p</mi><mtext>rel</mtext></msub><mo>(</mo><mn>1</mn><mo>−</mo><msub><mi>p</mi><mtext>cov</mtext></msub><mo>)</mo></math></div>
 <p class="read"><b>In words:</b> gain is how useful the page is, times how much of it is still news.</p><dl class="sym"><dt>g</dt><dd>the gain: a score from 0 (pointless) to 1 (ideal)</dd><dt>p<sub> rel</sub></dt><dd>the chance that the page is relevant, meaning useful for the question</dd><dt>p<sub> cov</sub></dt><dd>the chance that it is already covered by what was read. So 1 − p<sub> cov</sub> is the chance it is still new</dd></dl>
@@ -307,7 +306,7 @@ def rerank(model, tok, prefix, docs, yes, no, top=10, doc_cap=512):
 </div></section>
 
 <section id="words"><div class="in">
-<h2>Every term in plain words</h2>
+<h2>Glossary</h2>
 <dl class="gloss"><div><dt>Agent</dt><dd>A language model that works in steps: it searches, reads, decides what to do next and repeats.</dd></div><div><dt>Retriever</dt><dd>The search engine that finds candidate pages for a query.</dd></div><div><dt>Reranker</dt><dd>A second, more careful model that reorders what the retriever found.</dd></div><div><dt>RAG</dt><dd>Retrieval-augmented generation: giving a language model documents to read before it answers.</dd></div><div><dt>Token</dt><dd>A piece of text, roughly three quarters of an English word. Running costs are usually counted in tokens.</dd></div><div><dt>Parameters, such as 0.6B</dt><dd>The adjustable numbers inside a model. 0.6B means 0.6 billion. More usually means slower and dearer.</dd></div><div><dt>Embedding model</dt><dd>A model that turns text into a list of numbers, so that similar meanings sit close together.</dd></div><div><dt>Fine-tuning</dt><dd>Further training of an existing model on a narrower job.</dd></div><div><dt>Probability</dt><dd>A chance between 0, never, and 1, certain. 0.88 is the same as 88%.</dd></div><div><dt>Softmax</dt><dd>A way to turn raw scores into shares that are all positive and add up to 1.</dd></div><div><dt>Loss</dt><dd>A number for how wrong a model is. Training is the search for a smaller loss.</dd></div><div><dt>Cross-entropy</dt><dd>A loss that punishes confident mistakes much more than hesitant ones.</dd></div><div><dt>Temperature</dt><dd>A dial on softmax. Low gives nearly everything to the best option, high spreads it out.</dd></div><div><dt>nDCG@3</dt><dd>A score from 0 to 1 for how good the first three results are, with the top place counting most.</dd></div><div><dt>Statistically significant</dt><dd>Unlikely to be down to luck alone. If a gap is not significant, treat the two as level.</dd></div></dl>
 </div></section>
 
