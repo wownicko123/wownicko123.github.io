@@ -84,6 +84,7 @@
         '</ul>' +
       '</section>' +
 
+      papersBand() +
       '<section class="band wrap" id="legacyLabGuide"></section>' +
       '<section class="band wrap">' + contactCard() + '</section>'
     );
@@ -170,6 +171,47 @@
       '</div>'
     );
     return { el: el, title: "Projects | Nick Gardner" };
+  }
+
+  /* ---------- papers: one explained paper a day, grouped by topic ---------- */
+  var PAPERS = window.PAPERS || { note: "", topics: [], papers: [] };
+  function paperDate(iso) { var d = iso.split("-"); return Number(d[2]) + " " + ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][d[1] - 1] + " " + d[0]; }
+  function paperTopic(id) { return PAPERS.topics.filter(function (t) { return t.id === id; })[0] || { title: "" }; }
+  function paperCard(p) {
+    return '<a class="writing-card" href="papers/' + esc(p.slug) + '/"><span class="writing-topic">' + esc(p.title) + '</span><h3>' + esc(p.headline) + '</h3><p>' + esc(p.summary) + '</p><span class="writing-date">' + paperDate(p.date) + ' · ' + esc(p.minutes) + ' minute read</span></a>';
+  }
+  function viewPapers() {
+    var used = PAPERS.topics.filter(function (t) { return PAPERS.papers.some(function (p) { return p.topic === t.id; }); });
+    var count = function (id) { return PAPERS.papers.filter(function (p) { return p.topic === id; }).length; };
+    var chip = function (id, label, n) { return '<li><button type="button" class="chip-btn" data-topic="' + esc(id) + '" aria-pressed="' + (id === "" ? "true" : "false") + '">' + esc(label) + ' (' + n + ')</button></li>'; };
+    var el = html(
+      '<div class="page wrap">' +
+        '<header class="page-head"><h1>Papers</h1><p class="lede">A new AI or data science paper every day, explained with the maths, the code and where it helps at work.</p>' +
+          '<p class="paper-note"><b>AI-guided.</b> ' + esc(PAPERS.note) + '</p></header>' +
+        (used.length > 1 ? '<ul class="chips paper-topics" aria-label="Show one topic">' + chip("", "All topics", PAPERS.papers.length) + used.map(function (t) { return chip(t.id, t.title, count(t.id)); }).join("") + '</ul>' : "") +
+        (used.length ? "" : '<p class="muted">The first papers are on their way.</p>') +
+        used.map(function (t) {
+          return '<section class="group" data-topic-group="' + esc(t.id) + '"><div class="band-head"><h2 class="section-title">' + esc(t.title) + '</h2><p class="muted small">' + esc(t.text) + '</p></div><div class="writing-grid">' +
+            PAPERS.papers.filter(function (p) { return p.topic === t.id; }).map(paperCard).join("") + '</div></section>';
+        }).join("") +
+      '</div>'
+    );
+    el.addEventListener("click", function (e) {
+      var b = e.target.closest && e.target.closest("[data-topic]");
+      if (!b) return;
+      var id = b.getAttribute("data-topic");
+      Array.prototype.forEach.call(el.querySelectorAll("[data-topic]"), function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+      Array.prototype.forEach.call(el.querySelectorAll("[data-topic-group]"), function (s) { s.hidden = id !== "" && s.getAttribute("data-topic-group") !== id; });
+    });
+    return { el: el, title: "Papers | Nick Gardner" };
+  }
+  function papersBand() {
+    if (!PAPERS.papers.length) return "";
+    return '<section class="band wrap"><div class="band-head"><h2 class="section-title">Paper of the day</h2><a class="link" href="#papers">All papers</a></div>' +
+      '<p class="paper-note"><b>AI-guided.</b> ' + esc(PAPERS.note) + '</p>' +
+      '<ul class="focus-list">' + PAPERS.papers.slice(0, 3).map(function (p) {
+        return '<li><a class="focus-row" href="papers/' + esc(p.slug) + '/"><span class="focus-title">' + esc(p.title) + '</span><span class="focus-text">' + esc(p.headline) + '. <span class="paper-when">' + esc(paperTopic(p.topic).title) + ', ' + paperDate(p.date) + '</span></span><span class="focus-go">Read it</span></a></li>';
+      }).join("") + '</ul></section>';
   }
 
   function sectionsHtml(list) {
@@ -402,8 +444,8 @@
   }
 
   /* ---------- routing ---------- */
-  var routes = { home: viewHome, about: viewAbout, career: viewCareer, projects: viewProjects, markets: viewMarkets, macro: viewMacro, desk: viewDesk, agent: viewAgent, ops: viewOps, leadership: viewLeadership, contact: viewContact };
-  var ORDER = ["home", "about", "career", "projects", "markets", "macro", "ops", "leadership", "contact"];
+  var routes = { home: viewHome, about: viewAbout, career: viewCareer, projects: viewProjects, papers: viewPapers, markets: viewMarkets, macro: viewMacro, desk: viewDesk, agent: viewAgent, ops: viewOps, leadership: viewLeadership, contact: viewContact };
+  var ORDER = ["home", "about", "career", "projects", "papers", "markets", "macro", "ops", "leadership", "contact"];
   var NAV_FOR = { agent: "markets", desk: "markets" };
   var WALL = { home: 0, markets: 0.5, macro: 0.5, agent: 0.5, desk: 0.45 };
   var state = { route: null };

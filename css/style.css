@@ -97,7 +97,7 @@ main:focus { outline: none; }
 .brand { display: inline-flex; align-items: center; gap: 12px; text-decoration: none; color: var(--ice); }
 .brand-mark { color: var(--gold); fill: var(--gold); flex: none; }
 .brand-name { font: 400 0.8125rem/1 var(--display); letter-spacing: 0.08em; white-space: nowrap; }
-.nav { display: flex; gap: clamp(14px, 2vw, 28px); margin-left: auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.nav { display: flex; gap: clamp(14px, 1.45vw, 20px); margin-left: auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .nav::-webkit-scrollbar { display: none; }
 .nav a {
   position: relative; padding: 10px 0; text-decoration: none; white-space: nowrap;

@@ -1,0 +1,78 @@
+/* Written by papers/build.py. Edit papers/src instead. */
+window.PAPERS = {
+ "note": "An AI assistant chooses each paper, reads it in full and writes the explainer. Check the original paper before relying on a figure.",
+ "topics": [
+  {
+   "id": "retrieval",
+   "title": "RAG and retrieval",
+   "text": "Embeddings, reranking, indexing and finding the right evidence."
+  },
+  {
+   "id": "agents",
+   "title": "Agents and orchestration",
+   "text": "Tool use, memory, planning and teams of agents."
+  },
+  {
+   "id": "fine-tuning",
+   "title": "Fine-tuning and training",
+   "text": "Adapting models, post-training and reinforcement learning."
+  },
+  {
+   "id": "evaluation",
+   "title": "Evaluation",
+   "text": "Measuring models, retrieval and agents properly."
+  },
+  {
+   "id": "optimisation",
+   "title": "Optimisation and efficiency",
+   "text": "Faster, smaller and cheaper: inference, quantisation and serving."
+  },
+  {
+   "id": "time-series",
+   "title": "Time series",
+   "text": "Forecasting models, including foundation models."
+  },
+  {
+   "id": "classification",
+   "title": "Classification and tabular",
+   "text": "New classifiers, calibration, imbalance and tabular foundation models."
+  },
+  {
+   "id": "generative",
+   "title": "Diffusion and generative models",
+   "text": "Diffusion, flow matching and other ways to generate."
+  },
+  {
+   "id": "architectures",
+   "title": "Model architectures",
+   "text": "New building blocks for neural networks."
+  },
+  {
+   "id": "data-science",
+   "title": "Causal inference and data science",
+   "text": "Cause and effect, uncertainty, experiments and synthetic data."
+  }
+ ],
+ "papers": [
+  {
+   "slug": "2027-01-01-gainrank",
+   "date": "2027-01-01",
+   "title": "GainRank",
+   "headline": "Search agents do better when the reranker knows what they have already read",
+   "summary": "A 0.6B reranker that scores what a page would add, not just how well it matches, lifted a research agent from 41.7% to 58.8% on hard questions.",
+   "topic": "retrieval",
+   "arxiv": "2612.49492",
+   "minutes": 9
+  },
+  {
+   "slug": "2027-01-01-causalmix",
+   "date": "2027-01-01",
+   "title": "CausalMix",
+   "headline": "Good column names help AI find causes, until the world changes",
+   "summary": "Seven language models were asked to draw cause-and-effect graphs. The best beat classical methods on small problems, then found only about half the new causes once the system was rewired.",
+   "topic": "data-science",
+   "arxiv": "2612.47348",
+   "minutes": 6
+  }
+ ]
+};

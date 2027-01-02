@@ -10,6 +10,8 @@
 
   var last = null;
   function page() {
+    var path = window.location.pathname.replace(/index\.html$/, "");
+    if (path !== "/") return path.replace(/\/$/, "");      // a paper has its own page; its # only jumps within it
     var r = "";
     try { r = decodeURIComponent(window.location.hash.replace(/^#/, "")); } catch (e) {}
     return r === "" || r === "home" ? "/" : "/" + r;

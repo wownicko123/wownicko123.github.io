@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CausalMix: Good column names help AI find causes, until the world changes | Nick Gardner</title>
+<meta name="description" content="Seven language models were asked to draw cause-and-effect graphs. The best beat classical methods on small problems, then found only about half the new causes once the system was rewired.">
+<meta name="theme-color" content="#04050b">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://wownicko123.github.io/papers/2027-01-01-causalmix/">
+<meta property="og:url" content="https://wownicko123.github.io/papers/2027-01-01-causalmix/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Good column names help AI find causes, until the world changes">
+<meta property="og:description" content="Seven language models were asked to draw cause-and-effect graphs. The best beat classical methods on small problems, then found only about half the new causes once the system was rewired.">
+<meta property="og:image" content="https://wownicko123.github.io/assets/night-drive.jpg">
+<meta property="article:published_time" content="2027-01-01">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="/assets/fonts/michroma-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/papers/site.css?v=17bf52e2">
+<link rel="stylesheet" href="/papers/components.css?v=17bf52e2">
+</head>
+<body>
+
+<div class="bg" aria-hidden="true">
+  <video class="bg-video" id="bgVideo" muted loop playsinline preload="metadata" poster="/assets/night-drive.jpg">
+    <source src="/assets/night-drive.mp4" type="video/mp4">
+  </video>
+  <div class="bg-scrim"></div>
+  <canvas class="bg-wall" id="wall"></canvas>
+  <canvas class="bg-net" id="net"></canvas>
+  <div class="bg-grain"></div>
+</div>
+
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <a class="brand" href="/#home" aria-label="Nick Gardner, home">
+    <svg class="brand-mark" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true">
+      <path d="M5 21 L11 8 L19 18 L23 6" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+      <circle cx="5" cy="21" r="2.2"/><circle cx="11" cy="8" r="2.2"/><circle cx="19" cy="18" r="2.2"/><circle cx="23" cy="6" r="2.2"/>
+    </svg>
+    <span class="brand-name">Nick Gardner</span>
+  </a>
+  <nav class="nav" aria-label="Main">
+    <a href="/#about" data-route="about">About</a>
+    <a href="/#career" data-route="career">Career</a>
+    <a href="/#projects" data-route="projects">Projects</a>
+    <a href="/#papers" data-route="papers" aria-current="page">Papers</a>
+    <a href="/#markets" data-route="markets">Markets</a>
+      <a href="/#macro" data-route="macro">Macro</a>
+    <a href="/#ops" data-route="ops">Operations</a>
+    <a href="/#leadership" data-route="leadership">Leadership</a>
+    <a href="/#contact" data-route="contact">Contact</a>
+  </nav>
+  <button class="sound" id="soundBtn" type="button" aria-pressed="false" title="Play background music">
+    <span class="sound-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    <span class="sound-label" id="soundLabel">Sound off</span>
+  </button>
+  <a class="coffee" href="https://buymeacoffee.com/nickgardnei" target="_blank" rel="noopener noreferrer" title="Buy me a coffee">
+    <svg class="coffee-cup" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+      <path d="M8 2.5c-1 1.1 1 1.9 0 3M12 2.5c-1 1.1 1 1.9 0 3"/>
+      <path d="M4 8.5h12v6a4.5 4.5 0 0 1-4.5 4.5h-3A4.5 4.5 0 0 1 4 14.5z"/>
+      <path d="M16 10h1.25a2.75 2.75 0 0 1 0 5.5H15.9"/>
+      <path d="M3.5 21.5h13"/>
+    </svg>
+    <span class="coffee-label">Buy me a coffee</span>
+  </a>
+</header>
+
+<main class="paper" id="main" tabindex="-1">
+<div class="in crumbs"><a href="/#papers">All papers</a><span class="tag">Causal inference and data science</span><a class="tag" href="#ai-guided">AI-guided</a></div>
+<style>
+.paper {
+  #g { display: block; width: 100%; height: auto; margin-top: 8px; }
+  #g text { font: 600 14px var(--text); fill: #0c1020; text-anchor: middle; }
+  #g rect { fill: var(--hi); } #g path { stroke: var(--hi); stroke-width: 2; fill: none; transition: opacity .4s; }
+  #g .o { stroke-width: 3.5; } #g .n { stroke: var(--warm); stroke-width: 4; opacity: 0; }
+  #g.after .o { stroke-dasharray: 4 7; stroke-width: 2; opacity: .45; } #g.after .n { opacity: 1; }
+  .m { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin-top: 10px; font-size: 15px; }
+  .m b { font-variant-numeric: tabular-nums; }
+  .m i { grid-column: 1 / -1; height: 10px; overflow: hidden; background: rgba(255, 255, 255, .2); border-radius: 0 4px 4px 0; }
+  .m i s { display: block; height: 100%; background: var(--hi); border-radius: 0 4px 4px 0; transition: width .5s; } .m.w i s { background: var(--warm); }
+  .demo { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; max-width: 820px; margin-top: 20px; }
+  .demo svg { display: block; width: 100%; height: auto; background: var(--zone); border-radius: 8px; }
+  .demo circle { fill: var(--ai); fill-opacity: .6; transition: transform .7s; }
+  .demo h3 { margin-bottom: 8px; } .demo .big { font: var(--h2); font-size: 24px; margin-top: 8px; }
+  .tab { max-width: 900px; margin-top: 24px; }
+  .tab > div { display: grid; grid-template-columns: 58px 58px 1fr; gap: 12px; align-items: center; padding: 16px 0; border-top: 1px solid var(--line); }
+  .tab .h { align-items: end; padding-bottom: 8px; border: 0; font-size: 14px; line-height: 1.3; color: var(--mute); }
+  .dot { width: 26px; height: 26px; border: 2.5px solid var(--ai); border-radius: 50%; } .dot.y { background: var(--ai); }
+}
+</style>
+<header class="hero"><div class="in">
+<div>
+<div class="meta">Friday 1 January 2027 · 6 minute read · preprint, posted 29 December 2026</div>
+<h1>Good column names help AI find causes, until the world changes</h1>
+<p>Researchers gave seven language models variable names, data, or both, and asked them to draw the causal graph. The best one beat classical methods on small problems. Then they rewired the system, kept the names, and warned it that names could mislead. It still found only about half of the new causes.</p>
+</div>
+<div>
+<div class="sw"><button id="b0" aria-pressed="true">Before the change</button><button id="b1" aria-pressed="false">After the change</button></div>
+<svg id="g" viewBox="0 0 360 262" role="img" aria-label="Example causal graph. Before the change, discount drives repeat orders. After it, fast delivery does.">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--hi);stroke:none"/></marker><marker id="aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="15" markerHeight="15" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:#ffb08c;stroke:none"/></marker></defs>
+<path d="M50 44L62 112" marker-end="url(#a)"/><path d="M150 44L92 112" marker-end="url(#a)"/><path d="M84 146L152 210" marker-end="url(#a)"/><path d="M300 44L312 112" marker-end="url(#a)"/>
+<path class="o" d="M176 44L180 210" marker-end="url(#a)"/><path class="n" d="M282 44L204 210" marker-end="url(#aw)"/>
+<rect x="8" y="12" width="74" height="32" rx="6"/><text x="45" y="33">Traffic</text>
+<rect x="128" y="12" width="88" height="32" rx="6"/><text x="172" y="33">Discount</text>
+<rect x="238" y="12" width="114" height="32" rx="6"/><text x="295" y="33">Fast delivery</text>
+<rect x="20" y="114" width="96" height="32" rx="6"/><text x="68" y="135">First order</text>
+<rect x="272" y="114" width="80" height="32" rx="6"/><text x="312" y="135">Reviews</text>
+<rect x="118" y="212" width="126" height="34" rx="6"/><text x="181" y="234">Repeat orders</text>
+</svg>
+<div class="m"><span>Old links the AI still draws</span><b id="v0">69.7%</b><i><s id="s0" style="width:69.7%"></s></i></div>
+<div class="m w"><span>New links the AI draws</span><b id="v1">0.0%</b><i><s id="s1" style="width:0%"></s></i></div>
+<p class="note">Percentages are the paper's averages for GPT-6-Astra over five edited graphs. The shop graph is an illustration, not one of theirs.</p>
+</div>
+</div></header>
+
+<div class="navw"><nav class="in scroll nav"><a href="#how">How it worked</a><a href="#results">Results</a><a href="#demo">Try it</a><a href="#work">At work</a><a href="#recipe">Recipe</a><a href="#limits">Limits</a></nav></div>
+
+<section id="how"><div class="in">
+<h2>They tested names and data separately, then set them against each other</h2>
+<div class="three">
+<div><h3>Start with graphs where the answer is known</h3><p>31 public causal graphs, from 5 to 1,041 variables. Each can generate data, so every predicted arrow can be marked right or wrong.</p></div>
+<div><h3>Vary one source at a time</h3><p>The model sees real names or anonymous ones, with data or without. Some data is just watched. Some comes from interventions, where one variable is forced to a value.</p></div>
+<div><h3>Rewire about 10% of the arrows</h3><p>On five graphs they changed a few relationships, kept every name, and generated fresh data. The prompt warned that familiar names might mislead. A model that recites what it knows will miss every change.</p></div>
+</div>
+<p class="note" style="margin-top:26px">The score is directed-edge F1. 100% means every arrow is there, points the right way, and nothing extra was drawn.</p>
+</div></section>
+
+<section id="results" class="zone"><div class="in">
+<h2>Three results worth remembering</h2>
+<div class="fig"><div><h3>Names and data each carry part of the answer</h3><p>On five graphs, GPT-6-Astra did well with either source and best with both. With neither, it scored zero, which is what you would hope.</p></div><div id="c1"></div></div>
+<div class="fig"><div><h3>It wins small and loses large</h3><p>Under 20 variables it is clearly ahead. By 100 or more, the full table does not fit in the prompt for 10 of the 11 graphs, so the model sees less data, and a simple hill-climbing search does better.</p></div><div id="c2"></div></div>
+<div class="fig"><div><h3>After the rewiring, a classical method won every time</h3><p>Statistical methods never read the names, so they had nothing to unlearn. On each of the five edited graphs, at least one beat the language model.</p></div><div id="c3"></div></div>
+</div></section>
+
+<section id="demo"><div class="in">
+<h2>Why forcing a change beats watching</h2>
+<p style="margin-top:14px">Suppose ad spend and sales move together. Either ads drive sales, or finance sets the ad budget from sales. Watch both worlds first, then set ad spend at random and see which one responds.</p>
+<div class="sw2"><button id="w0" aria-pressed="true">Just watch</button><button id="w1" aria-pressed="false">Set ad spend at random</button></div>
+<div class="demo">
+<div><h3>Ads drive sales</h3><svg id="p0" viewBox="0 0 200 200" role="img" aria-label="Scatter of ad spend against sales where ads drive sales"></svg><div class="big" id="r0"></div><p class="note">correlation</p></div>
+<div><h3>Sales set budget</h3><svg id="p1" viewBox="0 0 200 200" role="img" aria-label="Scatter of ad spend against sales where sales set the budget"></svg><div class="big" id="r1"></div><p class="note">correlation</p></div>
+</div>
+<p id="say" aria-live="polite" style="margin-top:18px;font-weight:600"></p>
+<p style="margin-top:12px">The paper sees the same effect. With names hidden, GPT-6-Astra pointed 49.1% of the links it found the right way from watched data, about a coin toss. Adding just 32 forced samples per variable took that to 73.9%.</p>
+<p class="note" style="margin-top:12px">Each dot is one week, with ad spend across and sales up. Simulated data, made for this page.</p>
+<details><summary>Run it yourself in Python</summary><button class="cp" data-for="code">Copy code</button>
+<pre id="code">import numpy as np
+rng = np.random.default_rng(7)
+n = 5_000
+
+def world(ads_cause_sales, set_ads=None):
+    if ads_cause_sales:                # World A: ads -> sales
+        ads = rng.normal(size=n) if set_ads is None else set_ads
+        sales = 0.8 * ads + 0.6 * rng.normal(size=n)
+    else:                              # World B: sales -> ad budget
+        sales = rng.normal(size=n)
+        ads = 0.8 * sales + 0.6 * rng.normal(size=n)
+        if set_ads is not None:
+            ads = set_ads              # override the budget rule
+    return np.corrcoef(ads, sales)[0, 1]
+
+random_budget = rng.normal(size=n)
+for name, a in [("A: ads drive sales", True),
+                ("B: sales set the ad budget", False)]:
+    print(f"{name:28} watching {world(a):+.2f}"
+          f"   randomised {world(a, random_budget):+.2f}")</pre>
+<p class="note">Output: world A gave +0.81 watching and +0.80 randomised. World B gave +0.80 and +0.01.</p></details>
+</div></section>
+
+<section id="work" class="zone"><div class="in">
+<h2>Where you would meet this at work</h2>
+<p style="margin-top:12px">These examples are illustrations built on the paper's findings, not cases from it.</p>
+<div class="case"><div><h3>Marketing spend</h3><p>An assistant sees "ad_spend" and "revenue" and draws the obvious arrow. Many firms set the budget from last quarter's revenue, so it may point the other way.</p></div><div><span>The trap</span><p>Both stories give the same correlation, and the column names favour one of them.</p></div><div><span>What settles it</span><p>Hold spend flat in a few randomly chosen regions for a fortnight. A small forced change can tell you what another year of history cannot.</p></div></div>
+<div class="case"><div><h3>Finding the cause of an outage</h3><p>You hand an agent service names and metrics. It knows that slow databases cause checkout errors, because that is usually true.</p></div><div><span>The trap</span><p>Last month checkout moved behind a queue. The names stayed, the dependency changed, and the agent describes the old system.</p></div><div><span>What settles it</span><p>Use data from after the migration only, then ask again with service names masked. A rollback or canary is your intervention.</p></div></div>
+<div class="case"><div><h3>Choosing forecast drivers</h3><p>Temperature drives energy demand, so it goes in the model. Then tariffs, solar panels and heat pumps change who uses power and when.</p></div><div><span>The trap</span><p>The driver list still looks sensible to people and to models, so nobody questions it while the error creeps up.</p></div><div><span>What settles it</span><p>Learn the structure separately before and after the change. Arrows that differ between the two are your shortlist.</p></div></div>
+</div></section>
+
+<section id="recipe"><div class="in">
+<h2>A check you can run on your own data: ask twice, once with names masked</h2>
+<ol><li>Fit a classical method first, such as hill climbing with BIC. It is cheap and ignores names.</li><li>Ask the language model for the graph with real names and data.</li><li>Ask again with columns renamed V1, V2, V3 and category labels masked too.</li><li>Compare the arrows using the table below, with the classical graph as tie-breaker.</li></ol>
+<div class="tab"><div class="h"><span>With names</span><span>Names masked</span><span>How to read it</span></div>
+<div><span class="dot y" role="img" aria-label="drawn"></span><span class="dot y" role="img" aria-label="drawn"></span><p><b>The data backs it.</b> Keep it as a working assumption.</p></div>
+<div><span class="dot y" role="img" aria-label="drawn"></span><span class="dot" role="img" aria-label="not drawn"></span><p><b>Could be habit.</b> Keep it only if the classical method agrees.</p></div>
+<div><span class="dot" role="img" aria-label="not drawn"></span><span class="dot y" role="img" aria-label="drawn"></span><p><b>A surprise, or noise.</b> Worth a cheap experiment before you believe it.</p></div></div>
+<p style="margin-top:20px">Masking has a price. In the paper it raised the share of new links found from 52.1% to 64.5%, but false links went from 3.6 to 8.1 per answer. The paper tested masking, not this whole recipe, so treat it as a starting point.</p>
+</div></section>
+
+<section id="limits" class="zone"><div class="in">
+<h2>How far to trust it</h2>
+<ul><li>It is a preprint and has not been peer reviewed.</li><li>Only two proprietary models were tested, both from OpenAI. The best open-weight model averaged 14.0% across all 31 graphs, partly because many answers broke the required format.</li><li>The main benchmark used one dataset per graph, and the rewiring test covered five graphs.</li><li>The graphs are public, so models may have seen them in training. That would flatter the names-only scores.</li><li>The data is simulated with no hidden common causes. Real business data usually has some.</li></ul>
+<h3 style="padding-top:34px">Read the original</h3>
+<p style="margin-top:12px">Yuen Chen, Hari Sundaram and Han Zhao, University of Illinois Urbana-Champaign. <a href="https://arxiv.org/abs/2612.47348">CausalMix: Benchmarking Hybrid Causal Discovery with Language Models</a>, arXiv 2612.47348. They also share the <a href="https://github.com/chenyuen0103/causalmix-benchmark">code</a> and a <a href="https://chenyuen0103.github.io/causalmix/">project page with interactive charts</a>.</p>
+<p class="note" style="margin-top:12px">Figures on this page come from the paper's Figures 1, 6 and 7 and Tables 3, 8 and 13, and from sections 6.1 to 6.4.</p>
+</div></section>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const pick=(ids,k)=>ids.forEach((b,i)=>$(b).setAttribute('aria-pressed',i===k));
+const world=k=>{pick(['b0','b1'],k);$('g').classList.toggle('after',!!k);[[69.7,10.7],[0,52.1]].forEach((v,i)=>{$('v'+i).textContent=v[k].toFixed(1)+'%';$('s'+i).style.width=v[k]+'%'})};
+$('b0').onclick=()=>world(0);$('b1').onclick=()=>world(1);
+
+const bar=(v,k)=>`<div class="b ${k}"><i style="width:calc((100% - 4em)*${v/100})"></i><b>${v.toFixed(1)}%</b></div>`;
+const leg=(a,b)=>`<div class="leg"><span>${a}</span><span class="k">${b}</span></div>`;
+$('c1').innerHTML=[['Masked names, no data',0],['Real names, no data',66.5],['Masked names, data',72.4],['Real names and data',83.8]].map(([l,v])=>`<div class="r"><span>${l}</span>${bar(v,'')}</div>`).join('');
+const pair=rows=>rows.map(([l,a,b,n])=>`<div class="r"><span><b>${l}</b><br><span class="note">${n}</span></span><div>${bar(a,'')}${bar(b,'k')}</div></div>`).join('');
+$('c2').innerHTML=leg('GPT-6-Astra','Best classical method')+pair([['Under 20 variables',89.3,70.8,'7 graphs, vs GIES'],['20 to 99',70.4,71.6,'13 graphs, vs GIES'],['100 or more',36.5,42.1,'11 graphs, vs hill climbing']]);
+$('c3').innerHTML=leg('GPT-6-Astra','Best data-only method')+pair([['Asia',68.9,91.7,'8 variables'],['Sachs',69.0,92.9,'11 variables'],['Child',83.5,98.7,'20 variables'],['Alarm',77.1,87.7,'37 variables'],['MAGIC-NIAB',25.2,95.2,'44 variables']]);
+
+let s=11;const u=()=>{s=(s*16807)%2147483647;return s/2147483647},z=()=>Math.sqrt(-2*Math.log(u()))*Math.cos(6.28318*u());
+const P=Array.from({length:260},()=>({a:z(),e:z(),t:z()}));
+const pts=(w,f)=>P.map(p=>w===0?(x=>[x,.8*x+.6*p.e])(f?p.t:p.a):[f?p.t:.8*p.a+.6*p.e,p.a]);
+const cor=d=>{const n=d.length,m=i=>d.reduce((q,p)=>q+p[i],0)/n,x=m(0),y=m(1);let a=0,b=0,c=0;d.forEach(p=>{a+=(p[0]-x)*(p[1]-y);b+=(p[0]-x)**2;c+=(p[1]-y)**2});return a/Math.sqrt(b*c)};
+const cl=v=>Math.max(-3,Math.min(3,v));
+[0,1].forEach(w=>$('p'+w).innerHTML='<path d="M12 188H188M12 188V12" style="stroke:var(--mute);stroke-width:1;fill:none"/>'+P.map(()=>'<circle r="3.2"/>').join(''));
+const show=f=>{pick(['w0','w1'],f);[0,1].forEach(w=>{const d=pts(w,f);$('p'+w).querySelectorAll('circle').forEach((c,i)=>c.style.transform=`translate(${100+cl(d[i][0])*28}px,${100-cl(d[i][1])*28}px)`);const r=cor(d);$('r'+w).textContent=(r<0?'−':'+')+Math.abs(r).toFixed(2)});
+$('say').textContent=f?'Only the left world still responds. On the right, moving ad spend does nothing to sales.':'The two clouds look alike. No amount of watching will tell you which world you are in.'};
+$('w0').onclick=()=>show(0);$('w1').onclick=()=>show(1);show(0);
+document.querySelectorAll('.cp').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText($(b.dataset.for).textContent);b.textContent='Copied'}catch{b.textContent='Select the code to copy it'}});
+}
+</script>
+<section class="end"><div class="in">
+<div class="box"><h2 id="ai-guided">AI-guided</h2><p>An AI assistant chooses each paper, reads it in full and writes the explainer. Check the original paper before relying on a figure.</p>
+<p>If this saved you some reading, you can buy me a coffee.</p><a class="cup" href="https://buymeacoffee.com/nickgardnei" target="_blank" rel="noopener noreferrer">Buy me a coffee</a></div>
+<nav class="more" aria-label="More papers"><p><span>Later paper</span><a href="/papers/2027-01-01-gainrank/">Search agents do better when the reranker knows what they have already read</a></p><p><span>Every paper, by topic</span><a href="/#papers">All papers</a></p></nav>
+</div></section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-inner">
+    <p class="foot-name">Nick Gardner</p>
+    <p><a href="https://www.linkedin.com/in/nick-drew-gardner/" target="_blank" rel="noopener">LinkedIn</a></p>
+    <p><a href="https://medium.com/@nickgardner_68929" target="_blank" rel="noopener noreferrer">Medium</a></p>
+    <p><a href="https://buymeacoffee.com/nickgardnei" target="_blank" rel="noopener noreferrer">Buy me a coffee</a></p>
+    <p class="foot-note">Experiments distinguish trained model inference, historical tests and synthetic teaching demos. Research sources and limits appear beside each example.</p>
+  </div>
+</footer>
+
+<script src="/js/network.js?v=17bf52e2"></script>
+<script src="/js/wall.js?v=17bf52e2"></script>
+<script src="/papers/shell.js?v=17bf52e2"></script>
+<script src="/js/analytics.js?v=17bf52e2"></script>
+</body>
+</html>
